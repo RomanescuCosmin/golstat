@@ -1,6 +1,6 @@
 import type { FiltruCompetitie } from '../../api/client';
 
-/** „Toate competițiile" / „Doar competiția meciului": ce meciuri intră în ultimele 7 ale echipelor. */
+/** „Toate competițiile" / „Doar competiția și sezonul meciului": ce meciuri intră în ultimele 7 ale echipelor. */
 export function ComutatorCompetitie({
   valoare,
   onSchimba,
@@ -23,7 +23,7 @@ export function ComutatorCompetitie({
   return (
     <div className="inline-flex rounded-lg border border-line p-0.5" role="group" aria-label="Meciuri luate în calcul">
       {optiune('toate', 'Toate competițiile')}
-      {optiune('curenta', 'Doar competiția meciului')}
+      {optiune('curenta', 'Doar competiția și sezonul meciului')}
     </div>
   );
 }

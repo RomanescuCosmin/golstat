@@ -1,6 +1,8 @@
 package ro.golstat.stats.cards;
 
 import org.junit.jupiter.api.Test;
+import ro.golstat.stats.counts.EventCountStats;
+import ro.golstat.stats.counts.TeamCountModel;
 import ro.golstat.stats.market.EventLineStats;
 import ro.golstat.stats.math.NegativeBinomial;
 import ro.golstat.stats.math.Shrinkage;
@@ -60,6 +62,17 @@ class CardMarketTest {
         double calm = CardMarket.of(window44(), 4.4, 1.0, R, 4.5).line(4.5).overRate();
         double strict = CardMarket.of(window44(), 4.4, 1.25, R, 4.5).line(4.5).overRate();
         assertTrue(strict > calm, strict + " ar trebui > " + calm);
+    }
+
+    @Test
+    void lambdas_aditivK15OnLocationAverages() {
+        // liga 2.0 gazde / 2.2 oaspeti. Gazdele acasa: iau 3, provoaca 2 (n=7); oaspetii in deplasare: iau 1, provoaca 2.5 (n=5)
+        // gazde: (7·3 + 5·2.5 + 15·2.0) / 27 = 63.5/27 = 2.351852; oaspeti: (5·1 + 7·2 + 15·2.2) / 27 = 52/27 = 1.925926
+        TeamCountModel.LambdaMeci l = CardMarket.lambdas(2.0, 2.2,
+                new EventCountStats(7, 3, 2),
+                new EventCountStats(5, 1, 2.5));
+        assertEquals(63.5 / 27, l.gazde(), 1e-12);
+        assertEquals(52.0 / 27, l.oaspeti(), 1e-12);
     }
 
     @Test

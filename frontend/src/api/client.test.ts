@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { ApiError, cerere } from './client';
+import { ApiError, cerere, getPieteZile, getPrevizualizare } from './client';
 
 function raspuns(status: number, corp?: unknown, antete: Record<string, string> = {}): Response {
   return new Response(corp === undefined ? null : JSON.stringify(corp), { status, headers: antete });
@@ -115,5 +115,30 @@ describe('cerere', () => {
     fetchMock.mockRejectedValueOnce(new TypeError('failed'));
 
     await expect(cerere('/v1/x')).rejects.toMatchObject({ status: 0, title: 'Conexiune eșuată' });
+  });
+});
+
+describe('filtrul de locatie', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => vi.stubGlobal('fetch', fetchMock));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockReset();
+  });
+
+  test('separat e implicit (fara parametru); toate se trimite', async () => {
+    fetchMock.mockImplementation(async () => raspuns(200, {}));
+
+    await getPieteZile(3);
+    await getPieteZile(3, 'toate', undefined, 'toate');
+    await getPrevizualizare(7, 'toate', 'separat');
+    await getPrevizualizare(7, 'toate', 'toate');
+
+    const urluri = fetchMock.mock.calls.map(([u]) => String(u));
+    expect(urluri[0]).not.toContain('locatie=');
+    expect(urluri[1]).toContain('locatie=toate');
+    expect(urluri[2]).not.toContain('locatie=');
+    expect(urluri[3]).toMatch(/\/previzualizare\?locatie=toate$/);
   });
 });

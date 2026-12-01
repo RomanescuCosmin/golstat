@@ -102,14 +102,23 @@ public record StatisticiAvansateDto(
     ) {
     }
 
-    /** Egal la pauza / egal la final, cu frecventele fiecarei echipe pe fereastra de locatie. */
+    /**
+     * Egal la pauza / egal la final, cu frecventele fiecarei echipe pe fereastra de locatie.
+     * {@code pauzaSauFinal*} = „pauza sau final egal" pe aceleasi ferestre: un meci fara scor la pauza intra
+     * doar daca finalul a fost egal; {@code pauzaSauFinalTotal} = ambele echipe la un loc.
+     * {@code pauzaSauFinal} = probabilitatea modelului pentru „pauza sau final egal”.
+     */
     public record EgaluriDto(
             double egalPauza,
             double egalFinal,
+            double pauzaSauFinal,
             FrecventaDto pauzaGazde,
             FrecventaDto pauzaOaspeti,
             FrecventaDto finalGazde,
-            FrecventaDto finalOaspeti
+            FrecventaDto finalOaspeti,
+            FrecventaDto pauzaSauFinalGazde,
+            FrecventaDto pauzaSauFinalOaspeti,
+            FrecventaDto pauzaSauFinalTotal
     ) {
     }
 

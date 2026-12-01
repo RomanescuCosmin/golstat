@@ -79,9 +79,10 @@ class MatchPreviewControllerTest {
                         new FrecventaDto(5, 7), new FrecventaDto(4, 7),
                         new FrecventaDto(3, 7), new FrecventaDto(3, 7))),
                         new MediiEchipaDto(4.9, 8.8, 4.7, 8.6), new MediiEchipaDto(3.9, 8.1, 4.0, 8.3)),
-                new EgaluriDto(0.38, 0.27,
+                new EgaluriDto(0.38, 0.27, 0.46,
                         new FrecventaDto(3, 7), new FrecventaDto(2, 7),
-                        new FrecventaDto(2, 7), new FrecventaDto(1, 7)),
+                        new FrecventaDto(2, 7), new FrecventaDto(1, 7),
+                        new FrecventaDto(3, 7), new FrecventaDto(2, 7), new FrecventaDto(5, 14)),
                 new ReprizeDto(0.72, 0.81,
                         new FrecventaDto(5, 7), new FrecventaDto(4, 7),
                         new FrecventaDto(6, 7), new FrecventaDto(5, 7), 0.31, 0.42),
@@ -135,6 +136,7 @@ class MatchPreviewControllerTest {
                 .andExpect(jsonPath("$.statistici.suturiPePoarta.linii[0].probabilitate").value(0.57))
                 .andExpect(jsonPath("$.statistici.egaluri.egalPauza").value(0.38))
                 .andExpect(jsonPath("$.statistici.egaluri.egalFinal").value(0.27))
+                .andExpect(jsonPath("$.statistici.egaluri.pauzaSauFinal").value(0.46))
                 .andExpect(jsonPath("$.statistici.reprize.golRepriza1").value(0.72))
                 .andExpect(jsonPath("$.statistici.reprize.repriza2Gazde.reusite").value(6))
                 .andExpect(jsonPath("$.statisticiCheie.gazde.posesieMedie").value(55.0))

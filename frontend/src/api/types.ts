@@ -238,6 +238,11 @@ export interface EgaluriDto {
   pauzaOaspeti: FrecventaDto;
   finalGazde: FrecventaDto;
   finalOaspeti: FrecventaDto;
+  /** „Pauză sau final egal" pe aceleași ferestre; meciurile fără scor la pauză intră doar cu final egal. */
+  pauzaSauFinalGazde: FrecventaDto;
+  pauzaSauFinalOaspeti: FrecventaDto;
+  /** Ambele echipe la un loc: procentul afișat. */
+  pauzaSauFinalTotal: FrecventaDto;
 }
 
 /** Se marcheaza in repriza 1 / 2 (rate 0..1) + frecventele empirice. */
@@ -364,6 +369,37 @@ export interface PrevizualizareMeciDto {
   arbitru: ArbitruDto | null;
   leagueId: number | null;
   sezon: number | null;
+  /** Numărătoarea reală a fiecărei piețe, cu aceeași cheie (piață, linie) ca `/piete/zile`. */
+  numaratoare?: NumaratoarePiataDto[];
+}
+
+/** GA = gazdele acasă, GT = gazdele toate, OD = oaspeții în deplasare, OT = oaspeții toate. */
+export type SetNumaratoare = 'GA' | 'GT' | 'OD' | 'OT';
+
+export type AvertismentNumaratoare = 'SET_INCOMPLET' | 'SUB_5_DIN_7' | 'DIVERGENTA_MODEL' | 'FARA_MECIURI';
+
+export interface SetNumaratoareDto {
+  set: SetNumaratoare;
+  reusite: number;
+  total: number;
+}
+
+/**
+ * Oglinda `NumaratoareDto`: „12/14" pe seturile filtrului (GA + OD acasă/deplasare, GT + OT toate meciurile), doar din competiția și
+ * sezonul meciului. `procent` e fracție 0..1, `null` fără meciuri.
+ */
+export interface NumaratoareDto {
+  reusite: number;
+  total: number;
+  procent: number | null;
+  seturi: SetNumaratoareDto[];
+  avertismente: AvertismentNumaratoare[];
+}
+
+export interface NumaratoarePiataDto {
+  piata: CodPiata;
+  linie: number | null;
+  numaratoare: NumaratoareDto;
 }
 
 /**
@@ -808,12 +844,11 @@ export type CodPiata =
   | 'CORNERE_REPRIZA2_SUB'
   | 'GOLURI_REPRIZA1_PESTE'
   | 'GOLURI_REPRIZA2_PESTE'
+  | 'PAUZA_SAU_FINAL_EGAL'
   // calculate in interfata (lib/piete.ts), serverul nu le trimite
   | 'CORNERE_REPRIZA1_INTERVAL'
   | 'CORNERE_REPRIZA2_INTERVAL'
-  | 'GOLURI_INTERVAL'
-  | 'EGAL_PAUZA'
-  | 'EGAL_FINAL';
+  | 'GOLURI_INTERVAL';
 
 /**
  * O piață a unui meci. ATENȚIE: `probabilitate` e FRACȚIE 0..1 (ca `LinieStatDto.probabilitate`,
@@ -827,6 +862,8 @@ export interface CotaPiata {
   probabilitate: number;
   cota: number;
   esantion: number;
+  /** Numărătoarea reală; lipsește la piețele calculate în interfață (intervale). */
+  numaratoare?: NumaratoareDto | null;
 }
 
 export interface LigaPiete {

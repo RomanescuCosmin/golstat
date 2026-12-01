@@ -17,6 +17,7 @@ import {
   formaMeci,
   fereastraForma,
   piataEchipa,
+  numaratoare,
   rezultatEchipe,
   statisticiAvansate,
 } from '../../test/factories';
@@ -87,6 +88,9 @@ function statistici(over: Partial<StatisticiAvansateDto> = {}): StatisticiAvansa
       pauzaOaspeti: f(2, 7),
       finalGazde: f(1, 7),
       finalOaspeti: f(2, 7),
+      pauzaSauFinalGazde: f(3, 7),
+      pauzaSauFinalOaspeti: f(4, 7),
+      pauzaSauFinalTotal: f(7, 14),
     },
     reprize: {
       golRepriza1: 0.71,
@@ -199,11 +203,30 @@ describe('SectiuneStatistici — taburi pe piete', () => {
     }
   });
 
+  test('Egaluri: un singur rand „Pauză sau final egal" cu numaratoarea pe ambele echipe', async () => {
+    const user = userEvent.setup();
+    randeaza(statistici());
+    await tab(user, 'Egaluri, faulturi & șuturi');
+    expect(screen.queryByText(/Egal la pauză/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Egal la final/)).not.toBeInTheDocument();
+    // 7 reusite din 14 meciuri → 50%
+    expect(screen.getByText('Pauză sau final egal', { exact: false })).toHaveTextContent('Pauză sau final egal — 50%');
+    expect(screen.getByText('FCSB 3/7 · CFR Cluj 4/7 · total 7/14')).toBeInTheDocument();
+  });
+
+  test('Egaluri: verdict ✓ cand meciul a fost egal la pauza, chiar daca finalul nu', async () => {
+    const user = userEvent.setup();
+    randeaza(statistici({ rezultat: { ...REZULTAT, egalPauza: true, egalFinal: false } }));
+    await tab(user, 'Egaluri, faulturi & șuturi');
+    const rand = screen.getByText('FCSB 3/7 · CFR Cluj 4/7 · total 7/14').closest('.py-2') as HTMLElement;
+    expect(within(rand).getAllByText((_, el) => el?.textContent?.trim() === '✓ Da').length).toBeGreaterThan(0);
+  });
+
   test('comutatorul de competitie anunta alegerea', async () => {
     const user = userEvent.setup();
     const alegeri: string[] = [];
     randeaza(statistici(), { onCompetitie: (v) => alegeri.push(v) });
-    await user.click(screen.getByRole('button', { name: 'Doar competiția meciului' }));
+    await user.click(screen.getByRole('button', { name: 'Doar competiția și sezonul meciului' }));
     expect(alegeri).toEqual(['curenta']);
   });
 });
@@ -330,5 +353,42 @@ describe('SectiuneStatistici — „Toate meciurile" (fara regula acasa/deplasar
     await tab(user, 'Goluri');
     expect(screen.getByText('Ultimele 7 rezultate acasă')).toBeInTheDocument();
     expect(screen.getByText('Ultimele 7 rezultate în deplasare')).toBeInTheDocument();
+  });
+});
+
+describe('SectiuneStatistici — numaratoarea reala', () => {
+  const lista = [
+    { piata: 'CORNERE_GAZDE_PESTE' as const, linie: 3.5, numaratoare: numaratoare() },
+    { piata: 'GOLURI_PESTE' as const, linie: 2.5, numaratoare: numaratoare({ reusite: 12, total: 28, avertismente: [] ,
+      seturi: ['GA', 'GT', 'OD', 'OT'].map((set) => ({ set: set as 'GA', reusite: 3, total: 7 })) }) },
+  ];
+
+  test('cornerele gazdelor peste 3.5: 19/24 langa procent, cu eșantionul mic si detaliul pe seturi', async () => {
+    const user = userEvent.setup();
+    randeaza(statistici(), { numaratoare: lista });
+    await tab(user, 'Cornere');
+
+    const buton = screen.getByRole('button', { name: 'Numărătoare 19/24, cu avertismente' });
+    expect(screen.getAllByText('eșantion de 5 meciuri').length).toBeGreaterThan(0);
+    await user.click(buton);
+    expect(screen.getByRole('dialog')).toHaveTextContent('gazdele acasă');
+    expect(screen.getByRole('dialog')).toHaveTextContent('4/5');
+  });
+
+  test('sansele meciului din Comparatie au si ele numaratoarea', () => {
+    randeaza(statistici(), { numaratoare: lista });
+    expect(screen.getByRole('button', { name: 'Numărătoare 12/28' })).toBeInTheDocument();
+  });
+
+  test('fara numaratoare nu apare niciun badge', async () => {
+    const user = userEvent.setup();
+    randeaza(statistici());
+    await tab(user, 'Cornere');
+    expect(screen.queryByRole('button', { name: /Numărătoare/ })).not.toBeInTheDocument();
+  });
+
+  test('cu „Doar competiția” nota de subsol spune competiția și sezonul', () => {
+    randeaza(statistici(), { competitie: 'curenta' });
+    expect(screen.getByText(/doar din competiția și sezonul acestui meci/)).toBeInTheDocument();
   });
 });

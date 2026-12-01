@@ -1,5 +1,6 @@
 package ro.golstat.api.stats;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import ro.golstat.api.repository.FixtureTeamHalfStatsRepository;
 import ro.golstat.api.repository.FixtureTeamStatsRepository;
@@ -31,10 +32,19 @@ public class CountLeagueAverageService {
 
     private final FixtureTeamStatsRepository teamStats;
     private final FixtureTeamHalfStatsRepository halfStats;
+    private final DispersieLigaService dispersii;
 
+    /** Fara estimarea dispersiilor: r-urile implicite (teste). */
     public CountLeagueAverageService(FixtureTeamStatsRepository teamStats, FixtureTeamHalfStatsRepository halfStats) {
+        this(teamStats, halfStats, null);
+    }
+
+    @Autowired
+    public CountLeagueAverageService(FixtureTeamStatsRepository teamStats, FixtureTeamHalfStatsRepository halfStats,
+                                     DispersieLigaService dispersii) {
         this.teamStats = teamStats;
         this.halfStats = halfStats;
+        this.dispersii = dispersii;
     }
 
     /** Mediile din meciurile jucate PANA ACUM (pagini de statistici „la zi"). */
@@ -44,13 +54,18 @@ public class CountLeagueAverageService {
 
     /** Mediile din meciurile terminate inainte de {@code before} — la un meci, kickoff-ul lui (fara informatie din viitor). */
     public CountLeagueAverages averages(Long leagueId, Integer season, OffsetDateTime before) {
+        CountLeagueAverages medii = medii(leagueId, season, before);
+        return dispersii != null ? medii.cuDispersii(dispersii.pentru(leagueId)) : medii;
+    }
+
+    private CountLeagueAverages medii(Long leagueId, Integer season, OffsetDateTime before) {
         if (leagueId == null || season == null) {
             return new CountLeagueAverages(DEFAULT_CORNERE, DEFAULT_FAULTURI, DEFAULT_CARTONASE,
                     DEFAULT_SUTURI, DEFAULT_SUTURI_POARTA);
         }
         CountAverage agg = teamStats.avgCounts(leagueId, season, TERMINAL, before);
         if (agg == null) {
-            return averages(null, null, before);
+            return medii(null, null, before);
         }
         double cornere = total(agg.getAvgCornere(), DEFAULT_CORNERE);
         double faulturi = total(agg.getAvgFaulturi(), DEFAULT_FAULTURI);

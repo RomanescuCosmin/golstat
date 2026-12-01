@@ -1,90 +1,101 @@
 package ro.golstat.stats.goals;
 
 import org.junit.jupiter.api.Test;
+import ro.golstat.stats.match.MatchContext;
 import ro.golstat.stats.match.MatchGoalModel;
-import ro.golstat.stats.math.Poisson;
+import ro.golstat.stats.match.MatchPrediction;
 import ro.golstat.stats.math.ScoreGrid;
-import ro.golstat.stats.model.MatchSample;
-
-import java.time.LocalDate;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HalfMarketsTest {
 
     private static final double EPS = 1e-9;
 
-    private static MatchSample match(int gf, int ga, int gfHt, int gaHt) {
-        return new MatchSample(LocalDate.of(2026, 1, 1), true, gf, ga, gfHt, gaHt, null);
-    }
+    private static final GoalStats FARA_MECIURI = new GoalStats(0, 0, 0, 0, 0);
 
-    // gazde: 2-1 (HT 1-0), 1-1 (HT 0-0) → avgFor H1=0.5 H2=1.0; avgAgainst H1=0.0 H2=1.0
-    private static List<MatchSample> gazde() {
-        return List.of(match(2, 1, 1, 0), match(1, 1, 0, 0));
-    }
-
-    // oaspeti: 0-0 (HT 0-0), 2-2 (HT 1-1) → avgFor H1=0.5 H2=0.5; avgAgainst H1=0.5 H2=0.5
-    private static List<MatchSample> oaspeti() {
-        return List.of(match(0, 0, 0, 0), match(2, 2, 1, 1));
+    /** Ferestre goale → λ = mediile ligii: 1.5 gazde, 1.1 oaspeti. */
+    private static MatchPrediction meci(double lambdaGazde, double lambdaOaspeti, double s1) {
+        return MatchGoalModel.predict(new MatchContext(FARA_MECIURI, FARA_MECIURI, lambdaGazde, lambdaOaspeti, s1));
     }
 
     @Test
-    void blend_matchesManualComposition() {
-        // λ incrucisate: gazdeH1=(0.5+0.5)/2=0.5, oaspetiH1=(0.5+0.0)/2=0.25,
-        //                gazdeH2=(1.0+0.5)/2=0.75, oaspetiH2=(0.5+1.0)/2=0.75
-        double modelEgal = ScoreGrid.dixonColes(0.5, 0.25, HalfMarkets.RHO_PAUZA, MatchGoalModel.MAX_GOALS).draw();
-        double modelGolH1 = Poisson.probabilityOver(0.75, 0.5);
-        double modelGolH2 = Poisson.probabilityOver(1.5, 0.5);
-        // empiric pe 4 meciuri: egal pauza 3/4 (0-0, 0-0, 1-1); gol R1 2/4; gol R2 3/4
-        double w = 4.0 / 7.0;
-
-        HalfMarkets.HalfMarketStats stats = HalfMarkets.of(gazde(), oaspeti());
-
-        assertEquals(4, stats.sampleSize());
-        assertEquals(w * 0.75 + (1 - w) * modelEgal, stats.htDrawRate(), EPS);
-        assertEquals(w * 0.5 + (1 - w) * modelGolH1, stats.goalInFirstHalfRate(), EPS);
-        assertEquals(w * 0.75 + (1 - w) * modelGolH2, stats.goalInSecondHalfRate(), EPS);
+    void pondere_trasaSpreGlobalCuK50() {
+        // 50 de meciuri, 45 goluri la pauza din 100: (50·0.45 + 50·0.4387) / 100
+        assertEquals((0.45 + HalfMarkets.PONDERE_R1_GLOBALA) / 2, HalfMarkets.pondereRepriza1(45, 100, 50), EPS);
+        assertEquals(HalfMarkets.PONDERE_R1_GLOBALA, HalfMarkets.pondereRepriza1(0, 0, 0), EPS);
+        assertEquals(HalfMarkets.PONDERE_R1_GLOBALA, HalfMarkets.pondereRepriza1(0, 0, 12), EPS);
     }
 
     @Test
-    void peste15PeRepriza_blendEmpiricCuPoisson() {
-        // total R1: 1, 0, 0, 2 → 1/4 peste 1.5; total R2: 2, 2, 0, 2 → 3/4
-        double w = 4.0 / 7.0;
+    void splitDinLambdaMeciului_exemplu() {
+        // λ = 1.5 + 1.1 = 2.6, s1 = 0.44 → λR1 = 1.144, λR2 = 1.456
+        HalfMarkets.HalfMarketStats r = HalfMarkets.din(meci(1.5, 1.1, 0.44));
 
-        HalfMarkets.HalfMarketStats stats = HalfMarkets.of(gazde(), oaspeti());
-
-        assertEquals(w * 0.25 + (1 - w) * Poisson.probabilityOver(0.75, 1.5), stats.over15FirstHalfRate(), EPS);
-        assertEquals(w * 0.75 + (1 - w) * Poisson.probabilityOver(1.5, 1.5), stats.over15SecondHalfRate(), EPS);
-        assertTrue(stats.over15FirstHalfRate() < stats.goalInFirstHalfRate());
+        assertEquals(1 - Math.exp(-1.144), r.goalInFirstHalfRate(), EPS);
+        assertEquals(1 - Math.exp(-1.456), r.goalInSecondHalfRate(), EPS);
+        assertEquals(CalibrareGoluri.productie(CalibrareGoluri.R1_PESTE_15, 1 - Math.exp(-1.144) * 2.144), r.over15FirstHalfRate(), EPS);
+        assertEquals(CalibrareGoluri.productie(CalibrareGoluri.R2_PESTE_15, 1 - Math.exp(-1.456) * 2.456), r.over15SecondHalfRate(), EPS);
+        assertEquals(ScoreGrid.independent(0.66, 0.484, MatchGoalModel.MAX_GOALS).draw(), r.htDrawRate(), EPS);
     }
 
     @Test
-    void emptyBothWindows_hasNoData() {
-        HalfMarkets.HalfMarketStats stats = HalfMarkets.of(List.of(), List.of());
-        assertEquals(0, stats.sampleSize());
-        assertFalse(stats.hasData());
+    void pauzaSauFinalEgal_exempluNumeric() {
+        // toate 0.5: P(egal R1) = e^-1·I0(1) = 0.4657596, P(egal final) = e^-2·I0(2) = 0.3085083,
+        // P(pauza ∪ final) = 0.4657596 + 0.3085083 − 0.4657596² = 0.5573359
+        assertEquals(0.5573359, HalfMarkets.egalPauzaSauFinal(0.5, 0.5, 0.5, 0.5), 1e-6);
     }
 
     @Test
-    void oneEmptyWindow_usesOnlyTheOtherSide() {
-        // fara fereastra gazdelor: λ gazdeH1 = apararea oaspetilor H1 = 0.5, λ oaspetiH1 = atacul lor = 0.5
-        double modelEgal = ScoreGrid.dixonColes(0.5, 0.5, HalfMarkets.RHO_PAUZA, MatchGoalModel.MAX_GOALS).draw();
-        double w = 2.0 / 5.0;
-        // empiric pe cele 2 meciuri ale oaspetilor: egal pauza 2/2
-        HalfMarkets.HalfMarketStats stats = HalfMarkets.of(List.of(), oaspeti());
-
-        assertEquals(2, stats.sampleSize());
-        assertEquals(w * 1.0 + (1 - w) * modelEgal, stats.htDrawRate(), EPS);
+    void pauzaSauFinalEgal_includereExcludere() {
+        double g1 = 0.66, o1 = 0.484, g2 = 0.84, o2 = 0.616;
+        int max = MatchGoalModel.MAX_GOALS;
+        double pauza = ScoreGrid.independent(g1, o1, max).draw();
+        double finalEgal = ScoreGrid.independent(g1 + g2, o1 + o2, 2 * max).draw();
+        double r2 = ScoreGrid.independent(g2, o2, max).draw();
+        assertEquals(pauza + finalEgal - pauza * r2, HalfMarkets.egalPauzaSauFinal(g1, o1, g2, o2), 1e-6);
+        assertEquals(pauza, HalfMarkets.egalPauzaSauFinal(g1, o1, 0, 0), 1e-9);
+        // prima repriza fara goluri → egal sigur la pauza
+        assertEquals(1.0, HalfMarkets.egalPauzaSauFinal(0, 0, g2, o2), 1e-9);
     }
 
     @Test
-    void ratesAreProbabilities() {
-        HalfMarkets.HalfMarketStats stats = HalfMarkets.of(gazde(), oaspeti());
-        for (double p : new double[]{stats.htDrawRate(), stats.goalInFirstHalfRate(), stats.goalInSecondHalfRate()}) {
-            assertTrue(p >= 0.0 && p <= 1.0);
+    void pauzaSauFinalEgal_dinPredictie_intrePauzaSiUnu() {
+        MatchPrediction p = meci(1.5, 1.1, 0.44);
+        HalfMarkets.HalfMarketStats r = HalfMarkets.din(p);
+        double brut = HalfMarkets.egalPauzaSauFinal(0.66, 0.484, 0.84, 0.616);
+        assertEquals(CalibrareGoluri.PAUZA_SAU_FINAL.aplica(brut), r.htOrFtDrawRate(), EPS);
+        assertTrue(r.htOrFtDrawRate() >= r.htDrawRate());
+        assertTrue(r.htOrFtDrawRate() >= p.sansaEgal());
+        assertTrue(r.htOrFtDrawRate() < 1);
+    }
+
+    @Test
+    void repriza_niciodataPesteMeci_peOGrilaDeLambda() {
+        for (double lg = 0.05; lg <= 4.0; lg += 0.2) {
+            for (double lo = 0.05; lo <= 4.0; lo += 0.2) {
+                for (double s1 : new double[]{0.38, HalfMarkets.PONDERE_R1_GLOBALA, 0.53}) {
+                    MatchPrediction p = meci(lg, lo, s1);
+                    HalfMarkets.HalfMarketStats r = HalfMarkets.din(p);
+                    double peste05 = p.linie(0.5).overRate();
+                    double peste15 = p.linie(1.5).overRate();
+                    String la = lg + "/" + lo + "/" + s1;
+                    assertTrue(r.goalInFirstHalfRate() <= peste05 + EPS, la);
+                    assertTrue(r.goalInSecondHalfRate() <= peste05 + EPS, la);
+                    assertTrue(r.over15FirstHalfRate() <= peste15 + EPS, la);
+                    assertTrue(r.over15SecondHalfRate() <= peste15 + EPS, la);
+                    assertTrue(r.over15FirstHalfRate() <= r.goalInFirstHalfRate() + EPS, la);
+                    assertTrue(r.over15SecondHalfRate() <= r.goalInSecondHalfRate() + EPS, la);
+                }
+            }
         }
+    }
+
+    @Test
+    void esantionul_suntFerestreleMeciului() {
+        GoalStats sapte = new GoalStats(7, 0, 0, 1.2, 1.0);
+        MatchPrediction p = MatchGoalModel.predict(new MatchContext(sapte, new GoalStats(5, 0, 0, 1.0, 1.3), 1.5, 1.1));
+        assertEquals(12, HalfMarkets.din(p).sampleSize());
     }
 }

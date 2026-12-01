@@ -153,7 +153,10 @@ export function getPredictiiZi(leagueId: number, data: string): Promise<Predicti
 export type FiltruCompetitie = 'toate' | 'curenta';
 
 /** Previzualizarea completa a unui meci viitor. */
-/** `separat` = regula acasă/deplasare (implicit); `toate` = ultimele meciuri indiferent de teren. */
+/**
+ * `separat` = model acasă/deplasare, numărătoarea pe GA + OD (implicit); `toate` = model general,
+ * numărătoarea pe GT + OT.
+ */
 export type FiltruLocatie = 'separat' | 'toate';
 
 export function getPrevizualizare(
@@ -163,7 +166,7 @@ export function getPrevizualizare(
 ): Promise<PrevizualizareMeciDto> {
   const parametri = new URLSearchParams();
   if (competitie === 'curenta') parametri.set('competitie', 'curenta');
-  if (locatie === 'toate') parametri.set('locatie', 'toate');
+  if (locatie !== 'separat') parametri.set('locatie', locatie);
   const query = parametri.toString();
   const sufix = query ? `?${query}` : '';
   return request<PrevizualizareMeciDto>(`/v1/predictii/meciuri/${fixtureId}/previzualizare${sufix}`);
@@ -240,7 +243,7 @@ export function getPieteZile(
 ): Promise<PieteZile> {
   const params = new URLSearchParams({ zile: String(zile) });
   if (competitie === 'curenta') params.set('competitie', 'curenta');
-  if (locatie === 'toate') params.set('locatie', 'toate');
+  if (locatie !== 'separat') params.set('locatie', locatie);
   if (perioada) {
     params.set('de', perioada.de);
     params.set('pana', perioada.pana);

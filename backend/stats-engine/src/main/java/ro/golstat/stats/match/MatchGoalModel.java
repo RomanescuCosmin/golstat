@@ -1,35 +1,37 @@
 package ro.golstat.stats.match;
 
+import ro.golstat.stats.goals.CalibrareGoluri;
 import ro.golstat.stats.goals.GoalStats;
 import ro.golstat.stats.market.OverUnder;
 import ro.golstat.stats.math.ScoreGrid;
+import ro.golstat.stats.math.MediaEchipe;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Modelul de goluri la nivel de MECI, doar din cele doua echipe (decizia utilizatorului, 2026-11-20:
- * fara media ligii):
+ * Modelul de goluri la nivel de MECI, FARA media ligii (decizia utilizatorului, 2026-12-01):
  *
  * <pre>
- *   λGazde   = FACTOR · (marcate de gazde acasa + primite de oaspeti in deplasare) / 2
- *   λOaspeti = FACTOR · (marcate de oaspeti in deplasare + primite de gazde acasa) / 2
+ *   λGazde   = FACTOR · (goluri marcate de gazde acasa + goluri primite de oaspeti in deplasare) / 2
+ *   λOaspeti = FACTOR · (goluri marcate de oaspeti in deplasare + goluri primite de gazde acasa) / 2
  * </pre>
  *
- * pe ultimele 7 meciuri pe locatie, cu golurile deja cantarite dupa forta adversarilor
- * ({@code GoalForm.of(window, forte)}). Media ligii intra doar cand o echipa n-are niciun meci pe locatie.
- * Cei doi λ intra in {@link ScoreGrid} (Dixon-Coles) → over/under, GG, 1X2 — aceeasi sursa pentru
- * predictie si pentru analiza pe piete.
+ * fiecare componenta = media bruta pe ultimele 7 meciuri pe locatie; o fereastra goala lasa doar cealalta
+ * ({@link MediaEchipe}).
+ * Cei doi λ intra in {@link ScoreGrid} (Poisson independent, RHO = 0) → over/under, GG, 1X2, apoi fiecare
+ * piata trece prin {@link CalibrareGoluri} (Platt oprit momentan, in afara de egal). Aceeasi sursa pentru predictie si pentru
+ * analiza pe piete.
  */
 public final class MatchGoalModel {
 
-    /** Corectia Dixon-Coles: usor pozitiva → egalurile prezise aproape de cele reale (backtest 2026-11-20). */
-    public static final double RHO = 0.05;
+    /** Backtest 2026-11-30: corectia Dixon-Coles potrivita pe date iese 0. */
+    public static final double RHO = 0.0;
 
     public static final int MAX_GOALS = 10;
 
-    /** Backtest pe 1723 de meciuri: ferestrele dau ~3% mai putine goluri decat se marcheaza (2.99 vs 3.10). */
-    public static final double FACTOR = 1.03;
+    /** Nivelul λ-ului: 1 = mediile brute ale celor doua echipe. */
+    public static final double FACTOR = 1.0;
 
     /** Podea pentru λ: o echipa cu 0 goluri in fereastra tot nu are sansa zero sa marcheze. */
     static final double LAMBDA_MINIM = 0.05;
@@ -44,36 +46,89 @@ public final class MatchGoalModel {
     }
 
     /**
-     * Distributia totalului de goluri a unei predictii (aceeasi matrice Dixon-Coles, refacuta din λ):
+     * Distributia totalului de goluri a unei predictii, coerenta cu liniile calibrate:
      * {@code [k]} = P(exact k goluri), ultima pozitie = P(peste {@code max}). Baza pietelor-interval.
      */
     public static double[] distributieTotal(MatchPrediction p, int max) {
-        return ScoreGrid.dixonColes(p.lambdaGazde(), p.lambdaOaspeti(), RHO, MAX_GOALS).totalDistribution(max);
+        double[] coada = coadaCalibrata(p.lambdaGazde(), p.lambdaOaspeti());
+        double[] d = new double[max + 2];
+        double anterior = 1.0;
+        for (int k = 0; k <= max; k++) {
+            double peste = peste(coada, k);
+            d[k] = anterior - peste;
+            anterior = peste;
+        }
+        d[max + 1] = anterior;
+        return d;
+    }
+
+    /**
+     * {@code [k]} = P(total &gt; k) calibrat. Liniile cu coeficienti Platt se calibreaza direct; coada de
+     * dincolo pastreaza forma Poisson, scalata la ultima linie calibrata. Minimul cumulat tine sirul
+     * descrescator (P(peste 0.5) ≥ P(peste 1.5) ≥ …).
+     */
+    public static double[] coadaCalibrata(double lambdaGazde, double lambdaOaspeti) {
+        int max = 2 * MAX_GOALS;
+        double[] dist = ScoreGrid.dixonColes(lambdaGazde, lambdaOaspeti, RHO, MAX_GOALS).totalDistribution(max);
+        double[] brut = new double[max + 1];
+        double rest = 1.0;
+        for (int k = 0; k <= max; k++) {
+            rest -= dist[k];
+            brut[k] = Math.max(0.0, rest);
+        }
+        int ultima = CalibrareGoluri.LINII_CALIBRATE - 1;
+        double[] coada = new double[max + 1];
+        double minim = 1.0;
+        for (int k = 0; k <= max; k++) {
+            double p;
+            if (k <= ultima) {
+                p = CalibrareGoluri.pesteProductie(k, brut[k]);
+            } else {
+                p = brut[ultima] > 0 ? brut[k] * coada[ultima] / brut[ultima] : 0.0;
+            }
+            minim = Math.min(minim, p);
+            coada[k] = minim;
+        }
+        return coada;
     }
 
     public static MatchPrediction predict(MatchContext ctx, double... lines) {
         GoalStats gazde = ctx.formaGazde();
         GoalStats oaspeti = ctx.formaOaspeti();
-        double gazdeMarcate = gazde.hasData() ? gazde.avgGoalsFor() : ctx.mediaLigaGazde();
-        double gazdePrimite = gazde.hasData() ? gazde.avgGoalsAgainst() : ctx.mediaLigaOaspeti();
-        double oaspetiMarcate = oaspeti.hasData() ? oaspeti.avgGoalsFor() : ctx.mediaLigaOaspeti();
-        double oaspetiPrimite = oaspeti.hasData() ? oaspeti.avgGoalsAgainst() : ctx.mediaLigaGazde();
-
-        double lambdaGazde = Math.max(FACTOR * (gazdeMarcate + oaspetiPrimite) / 2.0, LAMBDA_MINIM);
-        double lambdaOaspeti = Math.max(FACTOR * (oaspetiMarcate + gazdePrimite) / 2.0, LAMBDA_MINIM);
+        double lambdaGazde = Math.max(FACTOR * MediaEchipe.din(gazde.avgGoalsFor(), gazde.sampleSize(),
+                oaspeti.avgGoalsAgainst(), oaspeti.sampleSize()), LAMBDA_MINIM);
+        double lambdaOaspeti = Math.max(FACTOR * MediaEchipe.din(oaspeti.avgGoalsFor(), oaspeti.sampleSize(),
+                gazde.avgGoalsAgainst(), gazde.sampleSize()), LAMBDA_MINIM);
 
         ScoreGrid grid = ScoreGrid.dixonColes(lambdaGazde, lambdaOaspeti, RHO, MAX_GOALS);
+        double[] coada = coadaCalibrata(lambdaGazde, lambdaOaspeti);
 
         List<OverUnder> linii = new ArrayList<>();
         for (double line : lines) {
-            double over = grid.probabilityOverTotal(line);
+            double over = peste(coada, (int) Math.floor(line));
             linii.add(new OverUnder(line, over, 1.0 - over));
         }
 
+        double egal = CalibrareGoluri.EGAL.aplica(grid.draw());
+        double decis = grid.homeWin() + grid.awayWin();
+        double sansaGazde = decis > 0 ? grid.homeWin() / decis * (1 - egal) : (1 - egal) / 2;
+        double sansaOaspeti = 1 - egal - sansaGazde;
+        // GG cere minim 2 goluri: nu poate depasi P(peste 1.5)
+        double btts = Math.min(CalibrareGoluri.productie(CalibrareGoluri.GG, grid.btts()), peste(coada, 1));
+
         return new MatchPrediction(
                 lambdaGazde, lambdaOaspeti,
-                grid.homeWin(), grid.draw(), grid.awayWin(),
-                List.copyOf(linii), grid.btts(),
-                gazde.sampleSize(), oaspeti.sampleSize());
+                sansaGazde, egal, sansaOaspeti,
+                List.copyOf(linii), btts,
+                gazde.sampleSize(), oaspeti.sampleSize(),
+                ctx.pondereRepriza1());
+    }
+
+    /** P(total &gt; k); k negativ → 1, dincolo de grila → 0. */
+    private static double peste(double[] coada, int k) {
+        if (k < 0) {
+            return 1.0;
+        }
+        return k < coada.length ? coada[k] : 0.0;
     }
 }

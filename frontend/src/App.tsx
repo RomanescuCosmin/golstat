@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { AuthProvider } from './auth/AuthProvider';
 import { AutentificareModal } from './components/autentificare/AutentificareModal';
+import { MesajAutentificare } from './components/autentificare/MesajAutentificare';
 import type { LinkEmail } from './lib/linkEmail';
 import { AppShell } from './components/layout/AppShell';
 import { MeciuriPage } from './pages/MeciuriPage';
@@ -27,6 +28,7 @@ export function App({ linkEmail = null }: { linkEmail?: LinkEmail }) {
       <AuthProvider linkEmail={linkEmail}>
         <BrowserRouter>
           <AutentificareModal />
+          <MesajAutentificare />
           <Routes>
             <Route element={<AppShell />}>
               <Route path="/" element={<MeciuriPage />} />

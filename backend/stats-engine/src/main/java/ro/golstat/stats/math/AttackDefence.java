@@ -1,23 +1,26 @@
 package ro.golstat.stats.math;
 
 /**
- * Factorul atac × aparare al unei echipe fata de media ligii:
+ * Asteptarea unei echipe dintr-o piata numarabila, din ce face ea si ce primeste adversarul, ancorata pe
+ * media ligii pe LOCATIA ferestrei ({@code medie}: gazdele acasa se compara cu media gazdelor). Doua forme:
  *
  * <pre>
- *   factor = shrink(facute de echipa / medie) × shrink(primite de adversar / medie)
+ *   multiplicativ:  λ = medie × shrink(facute / medie, K) × shrink(primite adversar / medie, K)
+ *   aditiv:         λ = (nE·facute + nA·primite adversar + K·medie) / (nE + nA + K)
  * </pre>
  *
- * Fiecare raport e tras spre 1.0 cu {@link Shrinkage} (esantion mic ⇒ factor ≈ 1 ⇒ media ligii).
- * {@code medie} e media ligii pe LOCATIA ferestrei (gazdele acasa se compara cu media gazdelor).
- * Ferestrele sunt ultimele 7 meciuri pe locatie, deci K mic: forma echipelor cantareste cel mai mult.
+ * {@code shrink} = {@link Shrinkage} spre 1.0 (esantion mic ⇒ factor ≈ 1 ⇒ media ligii). Forma aditiva trage
+ * media celor doua ferestre spre media ligii ca si cum liga ar avea K meciuri in plus.
  */
 public final class AttackDefence {
 
+    /** K-ul istoric (faulturi): forma echipelor cantareste cel mai mult. */
     public static final double K = 3;
 
     private AttackDefence() {
     }
 
+    /** Factorul multiplicativ (λ = medie × factor). */
     public static double factor(double medie, double facute, int nEchipa, double primiteAdversar, int nAdversar,
                                 double k) {
         if (medie <= 0) {
@@ -26,5 +29,15 @@ public final class AttackDefence {
         double atac = Shrinkage.toward(facute / medie, nEchipa, 1.0, k);
         double slabiciune = Shrinkage.toward(primiteAdversar / medie, nAdversar, 1.0, k);
         return atac * slabiciune;
+    }
+
+    /** λ in forma aditiva. */
+    public static double aditiv(double medie, double facute, int nEchipa, double primiteAdversar, int nAdversar,
+                                double k) {
+        double numitor = nEchipa + nAdversar + k;
+        if (numitor <= 0) {
+            return medie;
+        }
+        return (nEchipa * facute + nAdversar * primiteAdversar + k * medie) / numitor;
     }
 }

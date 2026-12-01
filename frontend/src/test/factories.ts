@@ -33,6 +33,7 @@ import type {
   PaginaJucator,
   CotaPiata,
   MeciPiete,
+  NumaratoareDto,
   PiataStatDto,
   PieteZile,
   Predictie1X2,
@@ -341,6 +342,9 @@ export function egaluri(over: Partial<EgaluriDto> = {}): EgaluriDto {
     pauzaOaspeti: frecventa(2, 7),
     finalGazde: frecventa(2, 7),
     finalOaspeti: frecventa(1, 7),
+    pauzaSauFinalGazde: frecventa(3, 7),
+    pauzaSauFinalOaspeti: frecventa(2, 7),
+    pauzaSauFinalTotal: frecventa(5, 14),
     ...over,
   };
 }
@@ -706,6 +710,23 @@ export function clasamentDetaliat(over: Partial<ClasamentDetaliat> = {}): Clasam
         randClasamentDetaliat({ pozitie: 3, teamId: 50, nume: 'Burnley', puncte: 5, golaveraj: -12, zona: 'Relegation', forma: [] }),
       ],
     }],
+    ...over,
+  };
+}
+
+/** Controlul utilizatorului: Lecce – Atalanta, cornere Lecce peste 3.5 = 19/24. */
+export function numaratoare(over: Partial<NumaratoareDto> = {}): NumaratoareDto {
+  return {
+    reusite: 19,
+    total: 24,
+    procent: 19 / 24,
+    seturi: [
+      { set: 'GA', reusite: 4, total: 5 },
+      { set: 'GT', reusite: 5, total: 7 },
+      { set: 'OD', reusite: 4, total: 5 },
+      { set: 'OT', reusite: 6, total: 7 },
+    ],
+    avertismente: ['SET_INCOMPLET'],
     ...over,
   };
 }

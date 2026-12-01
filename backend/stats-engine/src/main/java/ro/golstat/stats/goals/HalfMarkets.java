@@ -1,98 +1,113 @@
 package ro.golstat.stats.goals;
 
-import ro.golstat.stats.form.WindowCounts;
 import ro.golstat.stats.match.MatchGoalModel;
+import ro.golstat.stats.match.MatchPrediction;
 import ro.golstat.stats.math.Poisson;
 import ro.golstat.stats.math.ScoreGrid;
+import ro.golstat.stats.math.Shrinkage;
 import ro.golstat.stats.model.MatchSample;
 
 import java.util.List;
 
 /**
- * Pietele pe REPRIZE ale unui meci: egal la pauza + "se marcheaza in repriza 1 / 2" + peste 1.5 goluri pe repriza.
- *
- * <p>Modelul: λ-urile pe repriza ale fiecarei parti se estimeaza incrucisat — atacul gazdei pe
- * repriza x mediat cu apararea oaspetilor pe aceeasi repriza (si invers) — apoi scorul la pauza
- * e o grila Dixon-Coles pe λ-urile reprizei 1 (corectia conteaza exact la scorurile mici, care
- * domina pauza), iar "gol in repriza" e coada Poisson a totalului reprizei.
- *
- * <p>Empiric ↔ model: {@code p = w·empiric + (1-w)·model}, {@code w = n/(n+K)}, aceeasi schema ca
- * {@link GoalLineBlend}; fereastra = ambele ferestre concatenate (fiecare meci vazut din
- * perspectiva echipei lui).
+ * Pietele pe REPRIZE, derivate din λ-ul meciului (backtest 2026-11-30, varianta „HS split”):
+ * {@code λR1 = s1·λ}, {@code λR2 = (1 − s1)·λ} pe fiecare echipa, unde {@code s1} = ponderea golurilor din
+ * prima repriza in meciurile celor doua echipe ({@link #pondereRepriza1Echipe}; fara liga din 2026-12-01).
+ * Peste 1.5 pe repriza trece prin {@link CalibrareGoluri} (Platt oprit momentan); „gol in repriza” ramane Poisson.
+ * Nicio repriza nu poate avea o sansa mai mare decat meciul intreg pe aceeasi linie.
  */
 public final class HalfMarkets {
 
-    /** Constanta de incredere pentru shrinkage: {@code w = n / (n + K)}. */
-    public static final int K = 3;
+    /** Ponderea golurilor din R1 pe toate meciurile terminate cu pauza cunoscuta (4290, la 2026-11-30). */
+    public static final double PONDERE_R1_GLOBALA = 0.4387;
 
-    /** Dixon-Coles pentru scorul la pauza; neschimbat la recalibrarea modelului de meci (2026-11-20). */
-    public static final double RHO_PAUZA = -0.1;
+    /** Constanta de incredere pentru ponderea ligii (in meciuri). */
+    public static final double K_PONDERE = 50;
 
     private HalfMarkets() {
     }
 
-    public static HalfMarketStats of(List<MatchSample> gazdaWindow, List<MatchSample> oaspetiWindow) {
-        int n = gazdaWindow.size() + oaspetiWindow.size();
-        if (n == 0) {
-            return new HalfMarketStats(0, 0, 0, 0, 0, 0);
+    /**
+     * {@code s1} al ligii: {@code goluriPauza / goluriFinal} pe cele {@code meciuri} cu pauza cunoscuta,
+     * tras spre {@link #PONDERE_R1_GLOBALA} cu {@link #K_PONDERE}.
+     */
+    public static double pondereRepriza1(double goluriPauza, double goluriFinal, long meciuri) {
+        if (meciuri <= 0) {
+            return PONDERE_R1_GLOBALA;
         }
-
-        GoalHalfStats gazde = GoalHalves.of(gazdaWindow);
-        GoalHalfStats oaspeti = GoalHalves.of(oaspetiWindow);
-
-        double lambdaGazdeH1 = incrucisat(gazde.avgGoalsForFirstHalf(), gazdaWindow.size(),
-                oaspeti.avgGoalsAgainstFirstHalf(), oaspetiWindow.size());
-        double lambdaOaspetiH1 = incrucisat(oaspeti.avgGoalsForFirstHalf(), oaspetiWindow.size(),
-                gazde.avgGoalsAgainstFirstHalf(), gazdaWindow.size());
-        double lambdaGazdeH2 = incrucisat(gazde.avgGoalsForSecondHalf(), gazdaWindow.size(),
-                oaspeti.avgGoalsAgainstSecondHalf(), oaspetiWindow.size());
-        double lambdaOaspetiH2 = incrucisat(oaspeti.avgGoalsForSecondHalf(), oaspetiWindow.size(),
-                gazde.avgGoalsAgainstSecondHalf(), gazdaWindow.size());
-
-        double modelEgalPauza = ScoreGrid
-                .dixonColes(lambdaGazdeH1, lambdaOaspetiH1, RHO_PAUZA, MatchGoalModel.MAX_GOALS)
-                .draw();
-        double modelGolH1 = Poisson.probabilityOver(lambdaGazdeH1 + lambdaOaspetiH1, 0.5);
-        double modelGolH2 = Poisson.probabilityOver(lambdaGazdeH2 + lambdaOaspetiH2, 0.5);
-        double modelPeste15H1 = Poisson.probabilityOver(lambdaGazdeH1 + lambdaOaspetiH1, 1.5);
-        double modelPeste15H2 = Poisson.probabilityOver(lambdaGazdeH2 + lambdaOaspetiH2, 1.5);
-
-        double empiricEgalPauza = rata(WindowCounts.drawsHalfTime(gazdaWindow)
-                + WindowCounts.drawsHalfTime(oaspetiWindow), n);
-        double empiricGolH1 = rata(WindowCounts.goalInFirstHalf(gazdaWindow)
-                + WindowCounts.goalInFirstHalf(oaspetiWindow), n);
-        double empiricGolH2 = rata(WindowCounts.goalInSecondHalf(gazdaWindow)
-                + WindowCounts.goalInSecondHalf(oaspetiWindow), n);
-        double empiricPeste15H1 = rata(WindowCounts.overGoalsFirstHalf(gazdaWindow, 1.5)
-                + WindowCounts.overGoalsFirstHalf(oaspetiWindow, 1.5), n);
-        double empiricPeste15H2 = rata(WindowCounts.overGoalsSecondHalf(gazdaWindow, 1.5)
-                + WindowCounts.overGoalsSecondHalf(oaspetiWindow, 1.5), n);
-
-        double w = (double) n / (n + K);
-        return new HalfMarketStats(n,
-                w * empiricEgalPauza + (1 - w) * modelEgalPauza,
-                w * empiricGolH1 + (1 - w) * modelGolH1,
-                w * empiricGolH2 + (1 - w) * modelGolH2,
-                w * empiricPeste15H1 + (1 - w) * modelPeste15H1,
-                w * empiricPeste15H2 + (1 - w) * modelPeste15H2);
+        double liga = goluriFinal > 0 ? goluriPauza / goluriFinal : PONDERE_R1_GLOBALA;
+        return Shrinkage.toward(liga, meciuri, PONDERE_R1_GLOBALA, K_PONDERE);
     }
 
-    /** Atacul unei parti mediat cu apararea celeilalte; o fereastra goala lasa doar cealalta parte. */
-    private static double incrucisat(double atac, int nAtac, double aparare, int nAparare) {
-        if (nAtac == 0 && nAparare == 0) {
-            return 0.0;
+    /**
+     * {@code s1} doar din meciurile celor doua echipe (fara liga, 2026-12-01): golurile de la pauza / golurile
+     * finale, pe meciurile cu pauza cunoscuta din ambele ferestre. Fara goluri → {@link #PONDERE_R1_GLOBALA}.
+     */
+    @SafeVarargs
+    public static double pondereRepriza1Echipe(List<MatchSample>... ferestre) {
+        int pauza = 0;
+        int finalul = 0;
+        for (List<MatchSample> fereastra : ferestre) {
+            for (MatchSample m : fereastra) {
+                if (m.htKnown()) {
+                    pauza += m.goalsForHt() + m.goalsAgainstHt();
+                    finalul += m.goalsFor() + m.goalsAgainst();
+                }
+            }
         }
-        if (nAtac == 0) {
-            return aparare;
-        }
-        if (nAparare == 0) {
-            return atac;
-        }
-        return (atac + aparare) / 2.0;
+        return finalul > 0 ? (double) pauza / finalul : PONDERE_R1_GLOBALA;
     }
 
-    private static double rata(int hits, int n) {
-        return (double) hits / n;
+    public static HalfMarketStats din(MatchPrediction p) {
+        double s1 = p.pondereRepriza1();
+        double gazdeR1 = s1 * p.lambdaGazde();
+        double oaspetiR1 = s1 * p.lambdaOaspeti();
+        double r1 = gazdeR1 + oaspetiR1;
+        double r2 = (1 - s1) * (p.lambdaGazde() + p.lambdaOaspeti());
+
+        double[] meci = MatchGoalModel.coadaCalibrata(p.lambdaGazde(), p.lambdaOaspeti());
+        double golR1 = Math.min(Poisson.probabilityOver(r1, 0.5), meci[0]);
+        double golR2 = Math.min(Poisson.probabilityOver(r2, 0.5), meci[0]);
+        double peste15R1 = min(CalibrareGoluri.productie(CalibrareGoluri.R1_PESTE_15, Poisson.probabilityOver(r1, 1.5)), meci[1], golR1);
+        double peste15R2 = min(CalibrareGoluri.productie(CalibrareGoluri.R2_PESTE_15, Poisson.probabilityOver(r2, 1.5)), meci[1], golR2);
+        double egalPauza = ScoreGrid.independent(gazdeR1, oaspetiR1, MatchGoalModel.MAX_GOALS).draw();
+        // nu poate fi sub niciuna din cele doua parti ale sale
+        double pauzaSauFinal = Math.max(CalibrareGoluri.PAUZA_SAU_FINAL.aplica(egalPauzaSauFinal(gazdeR1, oaspetiR1,
+                (1 - s1) * p.lambdaGazde(), (1 - s1) * p.lambdaOaspeti())), Math.max(egalPauza, p.sansaEgal()));
+
+        return new HalfMarketStats(p.esantionGazde() + p.esantionOaspeti(),
+                egalPauza, golR1, golR2, peste15R1, peste15R2, pauzaSauFinal);
+    }
+
+    /**
+     * P(egal la pauza SAU egal la final), reprizele Poisson independente:
+     * {@code P(D1 = 0) + Σ_{d≠0} P(D1 = d)·P(D2 = −d)}, D = diferenta gazde − oaspeti pe repriza.
+     */
+    public static double egalPauzaSauFinal(double gazdeR1, double oaspetiR1, double gazdeR2, double oaspetiR2) {
+        int m = MatchGoalModel.MAX_GOALS;
+        double[] d1 = diferenta(gazdeR1, oaspetiR1, m);
+        double[] d2 = diferenta(gazdeR2, oaspetiR2, m);
+        double p = d1[m];
+        for (int d = 1; d <= m; d++) {
+            p += d1[m + d] * d2[m - d] + d1[m - d] * d2[m + d];
+        }
+        return Math.min(1.0, p);
+    }
+
+    /** {@code [d + max]} = P(gazde − oaspeti = d) pe o repriza. */
+    private static double[] diferenta(double gazde, double oaspeti, int max) {
+        double[] out = new double[2 * max + 1];
+        for (int i = 0; i <= max; i++) {
+            double pi = Poisson.pmf(gazde, i);
+            for (int j = 0; j <= max; j++) {
+                out[i - j + max] += pi * Poisson.pmf(oaspeti, j);
+            }
+        }
+        return out;
+    }
+
+    private static double min(double a, double b, double c) {
+        return Math.min(a, Math.min(b, c));
     }
 
     /** Ratele finale (0..1) ale pietelor pe reprize; {@code sampleSize} = meciuri in ambele ferestre. */
@@ -102,7 +117,8 @@ public final class HalfMarkets {
             double goalInFirstHalfRate,
             double goalInSecondHalfRate,
             double over15FirstHalfRate,
-            double over15SecondHalfRate
+            double over15SecondHalfRate,
+            double htOrFtDrawRate
     ) {
         public boolean hasData() {
             return sampleSize > 0;

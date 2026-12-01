@@ -2,7 +2,7 @@
 
 > Sursa unică de context. Citește ACEST fișier înainte de orice lucru pe golstat;
 > completează/actualizează secțiunile când realitatea se schimbă (mai ales snapshot-ul de date).
-> Ultima actualizare: 2026-07-20.
+> Ultima actualizare: 2026-11-30 (numărătoare, amestec, consistență, filtru ligă+sezon, model goluri).
 
 ## 1. Ce este golstat
 
@@ -30,7 +30,8 @@ Postgres 18 LOCAL (baza `golstat`) ── REST /api/v1/* ── frontend React
 - `stats-engine` — matematică pură (Poisson, Dixon-Coles, Negative Binomial, shrinkage, ferestre
   de formă), fără Spring; API-ul îl apelează prin mapări entitate→sample.
 - Piețele pe zile (`/api/v1/piete/zile`) și pagina de meci folosesc ACELAȘI motor — există un
-  test de invariant că procentele sunt identice (`PieteZileServiceTest.aceleasiProcenteCaPaginaDeMeci`).
+  test de invariant că procentele sunt identice (`PieteZileServiceTest.aceleasiProcenteCaPaginaDeMeci`;
+  numărătoarea și filtrul ligă+sezon: `NumaratoarePaginiTest`).
 
 ## 3. Producția (cum rulează efectiv)
 
@@ -103,7 +104,11 @@ Confirmate cu utilizatorul pe 2026-07-20 — NU le „repara" din proprie iniți
 2. **Ferestrele de formă amestecă competiții și sezoane** — „ultimele 7 meciuri" ale echipei
    includ cupe, amicale, sezonul trecut (`FixtureRepository.findRecentForTeam` nu filtrează pe
    ligă/sezon). Utilizatorul a ales explicit să rămână așa ca IMPLICIT; din 2026-11-13 există comutatorul
-   „Doar competiția meciului" (`?competitie=curenta`), ales de utilizator în interfață.
+   „Doar competiția și sezonul meciului" (`?competitie=curenta`), ales de utilizator în interfață. Din
+   2026-11-30 filtrul ia ACEEAȘI ligă ȘI ACELAȘI sezon (`fixture.season_year`), pe ambele căi
+   (`FixtureRepository.findRecentForTeamInLeagueSeason` per meci, `FerestreBatchService` în bloc). Filtrele
+   alese (competiție, locație) se citesc din localStorage și pe pagina de meci, pe `/piete` și în
+   verdictul meciului terminat (`VerdictePiete`), ca toate trei să arate aceleași cifre.
 3. **HT lipsă e tratat ca 0-0** în `MatchSampleMapper` — piața „egal pauză" numără meciurile
   fără scor de pauză ca egaluri. Cunoscut, neschimbat.
 4. **`ScheduleFilter` (filtrul „jumătatea de jos a clasamentului") e calculat dar necablat** —
@@ -134,9 +139,13 @@ trimit (`PieteZileService.adaugaLinii`).
 - **Fereastra: ultimele 7 meciuri pe locație** — gazdele pe ultimele 7 de ACASĂ, oaspeții pe ultimele 7
   din DEPLASARE. Regula utilizatorului de la începutul proiectului; o variantă cu 40 de meciuri pe toate
   locațiile a fost respinsă explicit. Nu o schimba.
-- **Goluri (varianta C, aleasă de utilizator)**: `λ gazde = (marcate gazde acasă + primite oaspeți în
-  deplasare) / 2`, fără media ligii, cu fiecare gol cântărit după forța adversarului (`ForteAdversari`,
-  `GoalForm.of(window, forte)`), apoi grila Dixon-Coles. Backtest: `BacktestGoluriTest`.
+- **Goluri (din 2026-11-30)**: `λ gazde = (marcate gazde acasă + primite oaspeți în deplasare) / 2`,
+  FĂRĂ forța adversarilor (`ForteAdversari`/`ForteAdversariService` au rămas doar pentru teste/backtest;
+  `PredictionService.buildContext` ignoră argumentul `forte`), trase spre media ligii pe locație cu
+  shrinkage k=60, factor 1.0, RHO=0 (fără corecție Dixon-Coles efectivă), apoi calibrare Platt per piață
+  (`CalibrareGoluri`). Reprizele: λ meci × ponderea golurilor din repriza 1 în ligă (`s1`, din
+  `FixtureRepository.goluriPauza` → `LeagueAverages.pondereRepriza1`, tras spre 0.4387 cu K=50), prin
+  `HalfMarkets.din(MatchPrediction)` — deja plafonate ≤ meci. Backtest: `BacktestGoluriTest`.
 - **Counturi**: `λ = MediaLigiiPeLocație × atac × slăbiciuneAdversar` (`AttackDefence`, K=3) pentru
   cornere/faulturi/cartonașe (`TeamCountModel`, totalul = λ gazde +
   λ oaspeți) și cornere pe reprize. Predicția (1X2) și analiza pe piețe folosesc ACELAȘI model de goluri.
@@ -149,6 +158,35 @@ trimit (`PieteZileService.adaugaLinii`).
 - **Date bzzoiro în MySQL** (`golstat_bzz`, profil `mysql`): 15 competiții pe sezonul curent, cu reprize
   (`fixture_team_half_stats`) și arbitri; importul one-shot e în `application-import.yml`
   (moduri `doar-reprize`, `doar-incidente`).
+
+## 6b'. Numărătoarea, amestecul și plasa de consistență (2026-11-30, decizii ale utilizatorului)
+
+- **NUMĂRĂTOAREA** (regula utilizatorului, afișată lângă fiecare procent ca „19/24"): 4 seturi de câte
+  cel mult 7 meciuri — GA gazdele acasă, GT gazdele toate, OD oaspeții în deplasare, OT oaspeții toate —
+  DOAR din liga și sezonul meciului (`league_id` + `season_year`), terminate (FT/AET/PEN), kickoff strict
+  înainte, fără rundele „Qualification…". Meciurile fără datele pieței se sar și se ia următorul. Piețe de
+  meci: reușite pe cele 4 seturi / total. Piețe de echipă: în GA/GT ce a OBȚINUT echipa, în OD/OT ce a
+  PRIMIT adversarul (invers la piețele oaspeților). Cartonașele = regula aplicației
+  (`StatsHistoryService.totalCartonase`). E independentă de comutatoarele de fereastră.
+  Cod: `stats-engine` `ro.golstat.stats.numaratoare.Numaratoare` (pur, testat; controlul Lecce–Atalanta
+  19/24 în `NumaratoareTest` și prin serviciile reale în `api` `NumaratoarePaginiTest`), `api`
+  `ro.golstat.api.numaratoare` (`MeciNumarat`, `PieteNumarate` = pariul fiecărui `CodPiata`,
+  `NumaratoareMeci`, `IncarcareNumaratoare`, `RataLigii`). Referință: `BacktestNumaratoareTest`.
+- **Avertismente** (⚠ în interfață): set cu sub 7 meciuri, set sub 5 din 7 (la seturi incomplete se
+  compară rata), procentul afișat diferă cu peste 15 puncte de numărătoare, niciun meci. **Eșantion mic: piața
+  NU se ascunde niciodată** — se calculează cu ce există și se scrie „eșantion de 3 meciuri".
+- **Amestecul** (aprobat după backtest; constante în `BlendNumaratoare`): cornere GAZDE =
+  0.75·model + 0.25·C10, cornere OASPEȚI = 0.5·model + 0.5·C10, cartonașe total = 0.75·model + 0.25·C10, cu
+  `C10 = (reușite + 10·rata_ligii) / (meciuri + 10)`; rata ligii = frecvența pariului în liga+sezonul
+  meciului, înainte de meci (gazdele la piețele gazdelor, oaspeții la ale oaspeților), cerută ≥ 20 de meciuri
+  cu date, altfel rămâne modelul. Restul piețelor = modelul.
+- **Consistența** (`stats-engine` `market/Consistenta`, aplicată în `AjustarePiete`): gol R1/R2 peste x ≤
+  meci peste x, golurile unei echipe peste x ≤ meci peste x, orice set de linii necrescător. O corecție =
+  WARN în log („Consistenta piete, meciul …") — semn că un model a deraiat.
+- Ordinea, IDENTICĂ pe ambele pagini: `StatisticiAvansateBuilder.build` → `AjustarePiete.aplica`
+  (amestec + consistență) → `PieteMeci.cote` (aplatizarea comună) + numărătoarea pe fiecare cotă.
+  `PrevizualizareMeciDto.numaratoare` și `CotaPiataDto.numaratoare` au aceeași cheie (piață, linie).
+  Testul de invariant: `NumaratoarePaginiTest` (toate combinațiile de filtre).
 
 ## 6c. Autentificare (2026-11-26)
 

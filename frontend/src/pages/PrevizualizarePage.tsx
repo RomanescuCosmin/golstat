@@ -198,6 +198,7 @@ export function PrevizualizarePage() {
                 onCompetitie={schimbaCompetitie}
                 locatie={locatie}
                 onLocatie={schimbaLocatie}
+                numaratoare={date.numaratoare}
               />
             )}
           </div>

@@ -67,6 +67,8 @@ class MatchSampleMapperTest {
         MatchSample s = MatchSampleMapper.toSample(fixture(1, 2, 1, 0, null, null), 1, null);
         assertEquals(0, s.goalsForHt());
         assertEquals(0, s.goalsAgainstHt());
+        assertFalse(s.htKnown());
+        assertTrue(MatchSampleMapper.toSample(fixture(1, 2, 1, 0, 0, 0), 1, null).htKnown());
     }
 
     @Test

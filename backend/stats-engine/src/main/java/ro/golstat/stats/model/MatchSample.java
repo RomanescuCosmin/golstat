@@ -15,13 +15,20 @@ public record MatchSample(
         int goalsForHt,          // goluri marcate de noi pana la pauza
         int goalsAgainstHt,      // goluri primite de noi pana la pauza
         Integer opponentRank,    // pozitia adversarului in clasament (null = necunoscut)
-        Long opponentId          // adversarul (null = necunoscut) — pentru forta adversarilor
+        Long opponentId,         // adversarul (null = necunoscut) — pentru forta adversarilor
+        boolean htKnown          // false = scorul la pauza lipseste din sursa (golurile HT sunt atunci 0)
 ) implements TeamMatch {
+
+    public MatchSample(LocalDate date, boolean home, int goalsFor, int goalsAgainst, int goalsForHt,
+                       int goalsAgainstHt, Integer opponentRank, Long opponentId) {
+        this(date, home, goalsFor, goalsAgainst, goalsForHt, goalsAgainstHt, opponentRank, opponentId, true);
+    }
 
     public MatchSample(LocalDate date, boolean home, int goalsFor, int goalsAgainst, int goalsForHt,
                        int goalsAgainstHt, Integer opponentRank) {
         this(date, home, goalsFor, goalsAgainst, goalsForHt, goalsAgainstHt, opponentRank, null);
     }
+
     public int goalsForSecondHalf() {
         return goalsFor - goalsForHt;
     }

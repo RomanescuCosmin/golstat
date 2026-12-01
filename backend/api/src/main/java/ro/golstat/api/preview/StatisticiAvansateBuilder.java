@@ -16,7 +16,10 @@ import ro.golstat.api.preview.StatisticiAvansateDto.RezultatDto;
 import ro.golstat.api.stats.CountLeagueAverages;
 import ro.golstat.api.stats.IstoricCounturi;
 import ro.golstat.stats.cards.CardMarket;
+import ro.golstat.stats.counts.CornereModel;
+import ro.golstat.stats.counts.DispersiiCount;
 import ro.golstat.stats.counts.EventCountForm;
+import ro.golstat.stats.counts.EventCountStats;
 import ro.golstat.stats.counts.EventLineBlend;
 import ro.golstat.stats.counts.TeamCountModel;
 import ro.golstat.stats.counts.TeamCountModel.LambdaMeci;
@@ -39,9 +42,10 @@ import java.util.stream.Stream;
 
 /**
  * Compune {@link StatisticiAvansateDto} din ferestrele deja selectate ale celor doua echipe.
- * Calcul pur. Goluri / GG / egal vin din predictia meciului; cornerele, faulturile si cartonasele
- * din {@code TeamCountModel} (λ gazde + λ oaspeti pe ultimele 7 meciuri acasa / in deplasare, ancorat pe
- * media ligii, factor de arbitru la cartonase); suturile din blend-ul pe ferestrele de locatie. Frecventele
+ * Calcul pur. Goluri / GG / egal vin din predictia meciului; cornerele ({@link CornereModel}), cartonasele
+ * ({@link CardMarket}, cu factor de arbitru) si faulturile din λ gazde + λ oaspeti pe ultimele 7 meciuri acasa /
+ * in deplasare (doar cele doua echipe, fara media ligii), cu Negative Binomial pe r-ul ligii; suturile din blend-ul pe ferestrele
+ * de locatie. Frecventele
  * empirice ({@link WindowCounts}) raman pe ferestrele de locatie / generale, ca materie pentru legenda.
  */
 public final class StatisticiAvansateBuilder {
@@ -59,9 +63,8 @@ public final class StatisticiAvansateBuilder {
     public static final double[] LINII_REPRIZA_ECHIPA_CORNERE = {1.5, 2.5};
     /** Intervalele de goluri merg pana la 6; ultima pozitie a distributiei = „7 sau mai multe”. */
     public static final int MAXIM_INTERVAL_GOLURI = 6;
-    /** Dispersiile Negative Binomial: faulturi 30, cartonase 8 — valorile cu care a rulat backtest-ul. */
+    /** Dispersia Negative Binomial la faulturi; cornerele si cartonasele au r-ul estimat pe liga (DispersiiCount). */
     static final double DISPERSIE_FAULTURI = 30;
-    static final double DISPERSIE_CARTONASE = 8;
     /** Suturile totale variaza cu ritmul meciului ca faulturile — aceeasi supra-dispersie. */
     static final double DISPERSIE_SUTURI = 30;
 
@@ -139,16 +142,23 @@ public final class StatisticiAvansateBuilder {
     public static StatisticiAvansateDto build(FerestreEchipa gazde, FerestreEchipa oaspeti,
                                               CountLeagueAverages mediiCounturi, double factorArbitru,
                                               MatchPrediction modelGoluri, RezultatDto rezultat) {
-        LambdaMeci cornere = lambdas(mediiCounturi.cornere(), gazde.forma().cornere(), oaspeti.forma().cornere());
+        DispersiiCount r = mediiCounturi.dispersii();
+        EventCountStats cornereGazde = EventCountForm.of(gazde.forma().cornere());
+        EventCountStats cornereOaspeti = EventCountForm.of(oaspeti.forma().cornere());
+        LambdaMeci cornere = CornereModel.echipe(mediiCounturi.cornere().gazde(), mediiCounturi.cornere().oaspeti(),
+                cornereGazde, cornereOaspeti);
+        double cornereTotal = CornereModel.total(mediiCounturi.cornere().gazde(), mediiCounturi.cornere().oaspeti(),
+                cornereGazde, cornereOaspeti).total();
         LambdaMeci faulturi = lambdas(mediiCounturi.faulturi(), gazde.forma().faulturi(), oaspeti.forma().faulturi());
-        LambdaMeci cartonase = lambdas(mediiCounturi.cartonase(),
-                gazde.forma().cartonase(), oaspeti.forma().cartonase());
+        LambdaMeci cartonase = CardMarket.lambdas(mediiCounturi.cartonase().gazde(),
+                mediiCounturi.cartonase().oaspeti(), EventCountForm.of(gazde.forma().cartonase()),
+                EventCountForm.of(oaspeti.forma().cartonase())).scalat(factorArbitru);
         return new StatisticiAvansateDto(
                 goluri(gazde, oaspeti, modelGoluri),
                 gg(gazde, oaspeti, modelGoluri),
                 counturi(gazde.cornereLocatie(), gazde.cornereGeneral(),
                         oaspeti.cornereLocatie(), oaspeti.cornereGeneral(),
-                        TeamCountModel.poisson(cornere.total(),
+                        TeamCountModel.overDispersed(cornereTotal, r.cornereTotal(),
                                 esantion(gazde.forma().cornere(), oaspeti.forma().cornere()), LINII_CORNERE)),
                 counturi(gazde.faulturiLocatie(), gazde.faulturiGeneral(),
                         oaspeti.faulturiLocatie(), oaspeti.faulturiGeneral(),
@@ -156,7 +166,7 @@ public final class StatisticiAvansateBuilder {
                                 esantion(gazde.forma().faulturi(), oaspeti.forma().faulturi()), LINII_FAULTURI)),
                 counturi(gazde.cartonaseLocatie(), gazde.cartonaseGeneral(),
                         oaspeti.cartonaseLocatie(), oaspeti.cartonaseGeneral(),
-                        TeamCountModel.overDispersed(cartonase.total() * factorArbitru, DISPERSIE_CARTONASE,
+                        TeamCountModel.overDispersed(cartonase.total(), r.cartonase(),
                                 esantion(gazde.forma().cartonase(), oaspeti.forma().cartonase()), LINII_CARTONASE)),
                 counturi(gazde.suturiLocatie(), gazde.suturiGeneral(),
                         oaspeti.suturiLocatie(), oaspeti.suturiGeneral(),
@@ -168,17 +178,18 @@ public final class StatisticiAvansateBuilder {
                         EventLineBlend.poisson(
                                 concat(gazde.suturiPePoartaLocatie(), oaspeti.suturiPePoartaLocatie()),
                                 mediiCounturi.suturiPePoartaPeMeci(), LINII_SUTURI_POARTA)),
-                egaluri(gazde.goluriLocatie(), oaspeti.goluriLocatie(), modelGoluri.sansaEgal()),
-                reprize(gazde.goluriLocatie(), oaspeti.goluriLocatie()),
+                egaluri(gazde.goluriLocatie(), oaspeti.goluriLocatie(), modelGoluri),
+                reprize(gazde.goluriLocatie(), oaspeti.goluriLocatie(), modelGoluri),
                 rezultat,
                 new PieteEchipeDto(
-                        piataEchipa(cornere.gazde(), cornere.oaspeti(), LINII_ECHIPA_CORNERE, Poisson::probabilityOver,
+                        piataEchipa(cornere.gazde(), cornere.oaspeti(), LINII_ECHIPA_CORNERE,
+                                (l, linie) -> NegativeBinomial.probabilityOver(l, r.cornereEchipa(), linie),
                                 gazde.cornereLocatie(), gazde.cornereGeneral(),
                                 oaspeti.cornereLocatie(), oaspeti.cornereGeneral(),
                                 EventCountSample::countFor, EventCountSample::countAgainst),
-                        piataEchipa(cartonase.gazde() * factorArbitru, cartonase.oaspeti() * factorArbitru,
+                        piataEchipa(cartonase.gazde(), cartonase.oaspeti(),
                                 LINII_ECHIPA_CARTONASE,
-                                (l, linie) -> NegativeBinomial.probabilityOver(l, DISPERSIE_CARTONASE, linie),
+                                (l, linie) -> NegativeBinomial.probabilityOver(l, r.cartonaseEchipa(), linie),
                                 gazde.cartonaseLocatie(), gazde.cartonaseGeneral(),
                                 oaspeti.cartonaseLocatie(), oaspeti.cartonaseGeneral(),
                                 EventCountSample::countFor, EventCountSample::countAgainst),
@@ -187,7 +198,7 @@ public final class StatisticiAvansateBuilder {
                                 gazde.goluriLocatie(), gazde.goluriGeneral(),
                                 oaspeti.goluriLocatie(), oaspeti.goluriGeneral(),
                                 MatchSample::goalsFor, MatchSample::goalsAgainst)),
-                cornereReprize(gazde, oaspeti, mediiCounturi),
+                cornereReprize(gazde, oaspeti, cornere, cornereTotal, cotaCornereRepriza1(gazde, oaspeti), r),
                 intervalGoluri(gazde, oaspeti, modelGoluri));
     }
 
@@ -205,27 +216,43 @@ public final class StatisticiAvansateBuilder {
         return Math.round(x * 10_000.0) / 10_000.0;
     }
 
-    /** λ pe repriza: aceeasi formula atac × aparare, pe cornerele din repriza respectiva. */
+    /**
+     * Cota primei reprize din cornerele celor doua echipe (ambele ferestre; fara liga, 2026-12-01). Fara cornere
+     * pe reprize → {@link CornereModel#COTA_REPRIZA1_IMPLICITA}.
+     */
+    static double cotaCornereRepriza1(FerestreEchipa gazde, FerestreEchipa oaspeti) {
+        return CornereModel.cotaRepriza1(
+                total(gazde.forma().cornereRepriza1()) + total(oaspeti.forma().cornereRepriza1()),
+                total(gazde.forma().cornereRepriza2()) + total(oaspeti.forma().cornereRepriza2()));
+    }
+
+    private static double total(List<EventCountSample> meciuri) {
+        return meciuri.stream().mapToInt(m -> m.countFor() + m.countAgainst()).sum();
+    }
+
+    /** Reprizele din asteptarea meciului (si a fiecarei echipe) × cota reprizei in meciurile echipelor, plafonate la meciul intreg. */
     private static CornereReprizeDto cornereReprize(FerestreEchipa gazde, FerestreEchipa oaspeti,
-                                                    CountLeagueAverages medii) {
-        LambdaMeci r1 = lambdas(medii.cornereRepriza1(),
-                gazde.forma().cornereRepriza1(), oaspeti.forma().cornereRepriza1());
-        LambdaMeci r2 = lambdas(medii.cornereRepriza2(),
-                gazde.forma().cornereRepriza2(), oaspeti.forma().cornereRepriza2());
+                                                    LambdaMeci echipe, double lambdaMeci, double cota1,
+                                                    DispersiiCount r) {
+        double cota2 = 1 - cota1;
+        LambdaMeci r1 = echipe.scalat(cota1);
+        LambdaMeci r2 = echipe.scalat(cota2);
         return new CornereReprizeDto(
                 counturi(gazde.cornereRepriza1Locatie(), gazde.cornereRepriza1General(),
                         oaspeti.cornereRepriza1Locatie(), oaspeti.cornereRepriza1General(),
-                        TeamCountModel.poisson(r1.total(), esantion(gazde.forma().cornereRepriza1(),
+                        CornereModel.repriza(lambdaMeci, cota1, r.cornereTotal(), esantion(gazde.forma().cornereRepriza1(),
                                 oaspeti.forma().cornereRepriza1()), LINII_REPRIZA_CORNERE)),
                 counturi(gazde.cornereRepriza2Locatie(), gazde.cornereRepriza2General(),
                         oaspeti.cornereRepriza2Locatie(), oaspeti.cornereRepriza2General(),
-                        TeamCountModel.poisson(r2.total(), esantion(gazde.forma().cornereRepriza2(),
+                        CornereModel.repriza(lambdaMeci, cota2, r.cornereTotal(), esantion(gazde.forma().cornereRepriza2(),
                                 oaspeti.forma().cornereRepriza2()), LINII_REPRIZA_CORNERE)),
-                piataEchipa(r1.gazde(), r1.oaspeti(), LINII_REPRIZA_ECHIPA_CORNERE, Poisson::probabilityOver,
+                piataEchipa(r1.gazde(), r1.oaspeti(), LINII_REPRIZA_ECHIPA_CORNERE,
+                        (l, linie) -> CornereModel.pesteRepriza(l, l / cota1, r.cornereEchipa(), linie),
                         gazde.cornereRepriza1Locatie(), gazde.cornereRepriza1General(),
                         oaspeti.cornereRepriza1Locatie(), oaspeti.cornereRepriza1General(),
                         EventCountSample::countFor, EventCountSample::countAgainst),
-                piataEchipa(r2.gazde(), r2.oaspeti(), LINII_REPRIZA_ECHIPA_CORNERE, Poisson::probabilityOver,
+                piataEchipa(r2.gazde(), r2.oaspeti(), LINII_REPRIZA_ECHIPA_CORNERE,
+                        (l, linie) -> CornereModel.pesteRepriza(l, l / cota2, r.cornereEchipa(), linie),
                         gazde.cornereRepriza2Locatie(), gazde.cornereRepriza2General(),
                         oaspeti.cornereRepriza2Locatie(), oaspeti.cornereRepriza2General(),
                         EventCountSample::countFor, EventCountSample::countAgainst));
@@ -271,7 +298,7 @@ public final class StatisticiAvansateBuilder {
     private static LambdaMeci lambdas(CountLeagueAverages.PeLocatie medii,
                                       List<EventCountSample> gazde, List<EventCountSample> oaspeti) {
         return TeamCountModel.lambdas(medii.gazde(), medii.oaspeti(),
-                EventCountForm.of(gazde), EventCountForm.of(oaspeti));
+                EventCountForm.of(gazde), EventCountForm.of(oaspeti), TeamCountModel.Forma.ECHIPE, 0);
     }
 
     private static int esantion(List<?> gazde, List<?> oaspeti) {
@@ -312,24 +339,35 @@ public final class StatisticiAvansateBuilder {
         return new PiataDto(linii, mediiCount(gazdeLoc, gazdeGen), mediiCount(oaspetiLoc, oaspetiGen));
     }
 
+    /** Egalul la pauza din split-ul λ-ului meciului ({@link HalfMarkets#din}), cel final din predictie. */
     private static EgaluriDto egaluri(List<MatchSample> gazdeLoc, List<MatchSample> oaspetiLoc,
-                                      double egalFinalModel) {
+                                      MatchPrediction model) {
         if (gazdeLoc.isEmpty() && oaspetiLoc.isEmpty()) {
             return null;
         }
-        HalfMarkets.HalfMarketStats reprize = HalfMarkets.of(gazdeLoc, oaspetiLoc);
-        return new EgaluriDto(reprize.htDrawRate(), egalFinalModel,
+        HalfMarkets.HalfMarketStats reprize = HalfMarkets.din(model);
+        return new EgaluriDto(reprize.htDrawRate(), model.sansaEgal(), reprize.htOrFtDrawRate(),
                 new FrecventaDto(WindowCounts.drawsHalfTime(gazdeLoc), gazdeLoc.size()),
                 new FrecventaDto(WindowCounts.drawsHalfTime(oaspetiLoc), oaspetiLoc.size()),
                 new FrecventaDto(WindowCounts.drawsFullTime(gazdeLoc), gazdeLoc.size()),
-                new FrecventaDto(WindowCounts.drawsFullTime(oaspetiLoc), oaspetiLoc.size()));
+                new FrecventaDto(WindowCounts.drawsFullTime(oaspetiLoc), oaspetiLoc.size()),
+                pauzaSauFinal(gazdeLoc),
+                pauzaSauFinal(oaspetiLoc),
+                pauzaSauFinal(concat(gazdeLoc, oaspetiLoc)));
     }
 
-    private static ReprizeDto reprize(List<MatchSample> gazdeLoc, List<MatchSample> oaspetiLoc) {
+    static FrecventaDto pauzaSauFinal(List<MatchSample> fereastra) {
+        return new FrecventaDto(WindowCounts.drawsHalfOrFullTime(fereastra),
+                WindowCounts.decidedHalfOrFullTime(fereastra));
+    }
+
+    /** Probabilitatile din λ-ul meciului impartit pe reprize; frecventele raman pe ferestrele de locatie. */
+    private static ReprizeDto reprize(List<MatchSample> gazdeLoc, List<MatchSample> oaspetiLoc,
+                                      MatchPrediction modelGoluri) {
         if (gazdeLoc.isEmpty() && oaspetiLoc.isEmpty()) {
             return null;
         }
-        HalfMarkets.HalfMarketStats model = HalfMarkets.of(gazdeLoc, oaspetiLoc);
+        HalfMarkets.HalfMarketStats model = HalfMarkets.din(modelGoluri);
         return new ReprizeDto(model.goalInFirstHalfRate(), model.goalInSecondHalfRate(),
                 new FrecventaDto(WindowCounts.goalInFirstHalf(gazdeLoc), gazdeLoc.size()),
                 new FrecventaDto(WindowCounts.goalInFirstHalf(oaspetiLoc), oaspetiLoc.size()),

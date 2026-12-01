@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, getPieteZile } from '../api/client';
-import { cotaPiata, meciPiete, pieteZile, ziPiete } from '../test/factories';
+import { cotaPiata, meciPiete, numaratoare, pieteZile, ziPiete } from '../test/factories';
 import { PietePage } from './PietePage';
 
 vi.mock('../api/client', async (importOriginal) => ({
@@ -244,10 +244,11 @@ describe('PietePage', () => {
     expect(screen.queryByText('Puternica')).not.toBeInTheDocument();
   });
 
-  it('fereastra fara meciuri da stare goala', async () => {
+  it('perioada fara meciuri spune asta, nu da vina pe prag', async () => {
     mockGet.mockResolvedValueOnce(pieteZile({ zile: [] }));
     randeaza();
-    expect(await screen.findByText('Niciun meci peste prag')).toBeInTheDocument();
+    expect(await screen.findByText('Niciun meci în perioada aleasă')).toBeInTheDocument();
+    expect(screen.queryByText('Niciun meci peste prag')).not.toBeInTheDocument();
   });
 
   it('eroarea ofera reincercare care reface cererea', async () => {
@@ -385,6 +386,42 @@ describe('PietePage', () => {
 });
 
 describe('PietePage — perioada', () => {
+  it('perioada salvata inceputa in trecut revine la azi + 2 zile, chiar daca se termina azi', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 29, 22, 0));
+    try {
+      sessionStorage.setItem('golstat.piete.perioada', JSON.stringify({ de: '2026-11-27', pana: '2026-11-29' }));
+      mockGet.mockResolvedValue(pieteZile());
+      randeaza();
+      await waitFor(() =>
+        expect(mockGet).toHaveBeenLastCalledWith(3, 'toate', { de: '2026-11-29', pana: '2026-12-01' }, 'separat'),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tab-ul lasat deschis peste miezul noptii muta perioada la revenire', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 29, 23, 50));
+    try {
+      mockGet.mockResolvedValue(pieteZile());
+      randeaza();
+      await waitFor(() =>
+        expect(mockGet).toHaveBeenLastCalledWith(3, 'toate', { de: '2026-11-29', pana: '2026-12-01' }, 'separat'),
+      );
+
+      vi.setSystemTime(new Date(2026, 10, 30, 9, 0));
+      fireEvent.focus(window);
+
+      await waitFor(() =>
+        expect(mockGet).toHaveBeenLastCalledWith(3, 'toate', { de: '2026-11-30', pana: '2026-12-02' }, 'separat'),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('perioada aleasa de utilizator ajunge la server', async () => {
     mockGet.mockResolvedValue(pieteZile());
     randeaza();
@@ -412,6 +449,7 @@ describe('PietePage — perioada', () => {
     expect(localStorage.getItem('golstat.filtruLocatie')).toBe('toate');
     localStorage.removeItem('golstat.filtruLocatie');
   });
+
 });
 
 /** Un meci cu toate liniile de cornere pe repriza 1 (aceleasi cifre ca la City – Fulham). */
@@ -658,5 +696,47 @@ describe('PietePage — interval orar', () => {
     await user.click(within(grup).getByRole('button', { name: 'Oricând' }));
     expect(within(grup).getByRole('button', { name: 'Oricând' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Peste7')).toBeInTheDocument();
+  });
+});
+
+describe('PietePage — numaratoare', () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('langa procent apare numaratoarea reala, cu detaliul pe seturi la click', async () => {
+    const user = userEvent.setup();
+    mockGet.mockResolvedValue(
+      pieteZile({
+        zile: [
+          ziPiete({
+            meciuri: [
+              meciPiete({
+                fixtureId: 210182,
+                gazde: { id: 867, nume: 'Lecce', logo: null },
+                oaspeti: { id: 499, nume: 'Atalanta', logo: null },
+                piete: [cotaPiata({ piata: 'GOLURI_PESTE', linie: 2.5, probabilitate: 0.8, numaratoare: numaratoare() })],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+    randeaza();
+
+    const buton = await screen.findByRole('button', { name: 'Numărătoare 19/24, cu avertismente' });
+    await user.click(buton);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Numărătoare19/24');
+    expect(screen.getByText('80%')).toBeInTheDocument();
+  });
+
+  it('piata fara numaratoare ramane afisata, doar fara badge', async () => {
+    mockGet.mockResolvedValue(pieteZile({ zile: [ziPiete({ meciuri: [meciPiete({ piete: [cotaPiata({ probabilitate: 0.8 })] })] })] }));
+    randeaza();
+
+    expect(await screen.findByText('80%')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Numărătoare/ })).not.toBeInTheDocument();
   });
 });

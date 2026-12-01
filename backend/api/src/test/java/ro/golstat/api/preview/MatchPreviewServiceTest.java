@@ -1,6 +1,5 @@
 package ro.golstat.api.preview;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -31,7 +30,6 @@ import ro.golstat.api.repository.TeamRepository;
 import ro.golstat.api.stats.CountLeagueAverageService;
 import ro.golstat.api.stats.CountLeagueAverages;
 import ro.golstat.api.stats.IstoricCounturi;
-import ro.golstat.api.stats.ForteAdversariService;
 import ro.golstat.api.stats.LeagueAverageService;
 import ro.golstat.api.stats.LeagueAverages;
 import ro.golstat.api.stats.MatchHistoryService;
@@ -39,15 +37,17 @@ import ro.golstat.api.stats.RefereeService;
 import ro.golstat.api.stats.StatsHistoryService;
 import ro.golstat.common.GolstatConstants;
 import ro.golstat.stats.cards.RefereeFactor;
+import ro.golstat.stats.counts.DispersiiCount;
+import ro.golstat.stats.goals.CalibrareGoluri;
 import ro.golstat.stats.goals.GoalForm;
 import ro.golstat.stats.goals.HalfMarkets;
 import ro.golstat.stats.match.MatchContext;
 import ro.golstat.stats.match.MatchGoalModel;
+import ro.golstat.stats.match.MatchPrediction;
 import ro.golstat.stats.math.NegativeBinomial;
 import ro.golstat.stats.math.Poisson;
 import ro.golstat.stats.math.ScoreGrid;
 import ro.golstat.stats.model.EventCountSample;
-import ro.golstat.stats.goals.ForteAdversari;
 import ro.golstat.stats.model.MatchSample;
 
 import java.math.BigDecimal;
@@ -69,7 +69,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -84,7 +83,6 @@ class MatchPreviewServiceTest {
     @Mock StatsHistoryService statsHistory;
     @Mock CountLeagueAverageService countAverages;
     @Mock LeagueAverageService leagueAverages;
-    @Mock ForteAdversariService forteAdversari;
     @Mock RefereeService referees;
     @Mock TeamRepository teams;
     @Mock FixtureLineupRepository lineups;
@@ -95,11 +93,6 @@ class MatchPreviewServiceTest {
     @Mock FixtureEventRepository events;
     @Mock FixtureTeamHalfStatsRepository halfStats;
     @InjectMocks MatchPreviewService service;
-
-    @BeforeEach
-    void forteNeutre() {
-        lenient().when(forteAdversari.pentru(any(), any())).thenReturn(ForteAdversari.fara());
-    }
 
     private static MatchSample sample(int day, boolean home, int gf, int ga) {
         return sample(day, home, gf, ga, 0, 0);
@@ -181,6 +174,17 @@ class MatchPreviewServiceTest {
         when(countAverages.averages(any(), any(), any())).thenReturn(new CountLeagueAverages(10.0, 24.0, 4.0, 25.0, 9.0));
         when(leagueAverages.averages(anyLong(), anyInt(), any())).thenReturn(new LeagueAverages(1.5, 1.1));
         when(referees.factor(any(), anyDouble(), any())).thenReturn(RefereeFactor.NEUTRAL);
+    }
+
+    @Test
+    void pauzaSauFinal_meciFaraPauza_intraDoarCuFinalEgal() {
+        LocalDate d = LocalDate.of(2026, 1, 1);
+        List<MatchSample> fereastra = List.of(
+                new MatchSample(d, true, 1, 0, 0, 0, null, null, true),  // pauza 0-0 → castigat
+                new MatchSample(d, true, 2, 2, 0, 0, null, null, false), // fara pauza, final egal → castigat
+                new MatchSample(d, true, 3, 1, 0, 0, null, null, false), // fara pauza, final decis → exclus
+                new MatchSample(d, true, 2, 0, 1, 0, null, null, true)); // pierdut
+        assertEquals(new FrecventaDto(2, 3), StatisticiAvansateBuilder.pauzaSauFinal(fereastra));
     }
 
     @Test
@@ -274,16 +278,19 @@ class MatchPreviewServiceTest {
         // fara istoric → λ-urile cad pe media ligii; liniile cerute de piata
         assertEquals(List.of(7.5, 8.5, 9.5, 10.5),
                 statistici.cornere().linii().stream().map(StatisticiAvansateDto.LinieDto::linie).toList());
-        assertEquals(Poisson.probabilityOver(10.0, 8.5), overRate(statistici.cornere(), 8.5), 1e-9);
+        // cornere: NB pe total cu r-ul ligii (aici implicit: CountLeagueAverages fara dispersii estimate)
+        assertEquals(NegativeBinomial.probabilityOver(10.0, DispersiiCount.IMPLICITE.cornereTotal(), 8.5),
+                overRate(statistici.cornere(), 8.5), 1e-9);
         assertEquals(NegativeBinomial.probabilityOver(24.0, StatisticiAvansateBuilder.DISPERSIE_FAULTURI, 24.5),
                 overRate(statistici.faulturi(), 24.5), 1e-9);
-        assertEquals(NegativeBinomial.probabilityOver(4.0, StatisticiAvansateBuilder.DISPERSIE_CARTONASE, 4.5),
+        assertEquals(NegativeBinomial.probabilityOver(4.0, DispersiiCount.IMPLICITE.cartonase(), 4.5),
                 overRate(statistici.cartonase(), 4.5), 1e-9);
-        // goluri: fara forma λ = mediile ligii 1.5 / 1.1 (× FACTOR), grila Dixon-Coles a predictiei
+        // goluri: fara forma λ = mediile ligii 1.5 / 1.1 (× FACTOR), grila Poisson calibrata Platt
         assertEquals(List.of(1.5, 2.5, 3.5),
                 statistici.goluri().linii().stream().map(StatisticiAvansateDto.LinieDto::linie).toList());
-        assertEquals(ScoreGrid.dixonColes(MatchGoalModel.FACTOR * 1.5, MatchGoalModel.FACTOR * 1.1, MatchGoalModel.RHO, MatchGoalModel.MAX_GOALS)
-                        .probabilityOverTotal(2.5), overRate(statistici.goluri(), 2.5), 1e-9);
+        assertEquals(CalibrareGoluri.pesteProductie(2, ScoreGrid.dixonColes(MatchGoalModel.FACTOR * 1.5,
+                        MatchGoalModel.FACTOR * 1.1, MatchGoalModel.RHO, MatchGoalModel.MAX_GOALS).probabilityOverTotal(2.5)),
+                overRate(statistici.goluri(), 2.5), 1e-6);
         // frecventele goale si mediile null = "fara date"
         StatisticiAvansateDto.LinieDto linie = statistici.cornere().linii().get(0);
         assertEquals(new FrecventaDto(0, 0), linie.gazdeLocatie());
@@ -319,8 +326,9 @@ class MatchPreviewServiceTest {
         PrevizualizareMeciDto dto = service.previzualizare(100L);
         StatisticiAvansateDto.PiataDto piata = dto.statistici().cornere();
 
-        // λ gazde = 5 × (5/5) × 1 = 5; λ oaspeti = 5 × 1 × (5·(4/5)+3)/8 = 4.375 (gazdele primesc 4) → Poisson(9.375)
-        assertEquals(Poisson.probabilityOver(9.375, 8.5), overRate(piata, 8.5), 1e-9);
+        // total (aditiv K=20): gazde (5·5 + 20·5)/25 = 5, oaspeti (5·4 + 20·5)/25 = 4.8 (gazdele primesc 4) → NB(9.8)
+        assertEquals(NegativeBinomial.probabilityOver(9.8, DispersiiCount.IMPLICITE.cornereTotal(), 8.5),
+                overRate(piata, 8.5), 1e-9);
         double w = 5.0 / 8.0;
         // frecvente pentru legenda: 9 > 8.5 in 5/5 acasa, 9 < 9.5 → 0/5
         StatisticiAvansateDto.LinieDto peste85 = piata.linii().get(1);
@@ -330,13 +338,15 @@ class MatchPreviewServiceTest {
         assertEquals(new FrecventaDto(0, 0), peste85.oaspetiLocatie());
         StatisticiAvansateDto.LinieDto peste95 = piata.linii().get(2);
         assertEquals(new FrecventaDto(0, 5), peste95.gazdeLocatie());
-        // piata per echipa: λ gazde 5 (bat 5 acasa, adversarul fara date), λ oaspeti 4.375 (vezi mai sus)
+        // piata per echipa (multiplicativ K=15): λ gazde 5 (bat 5 acasa, adversarul fara date),
+        // λ oaspeti = 5 × 1 × (5·(4/5)+15)/20 = 4.75
         StatisticiAvansateDto.PiataEchipaDto echipe = dto.statistici().echipe().cornere();
         assertEquals(5.0, echipe.asteptareGazde(), 1e-9);
-        assertEquals(4.38, echipe.asteptareOaspeti(), 1e-9);
+        assertEquals(4.75, echipe.asteptareOaspeti(), 1e-9);
         StatisticiAvansateDto.LinieEchipaDto gazde45 = echipe.gazde().get(2);
         assertEquals(4.5, gazde45.linie());
-        assertEquals(Poisson.probabilityOver(5.0, 4.5), gazde45.probabilitate(), 1e-9);
+        assertEquals(NegativeBinomial.probabilityOver(5.0, DispersiiCount.IMPLICITE.cornereEchipa(), 4.5),
+                gazde45.probabilitate(), 1e-9);
         assertEquals(new FrecventaDto(5, 5), gazde45.facuteLocatie());
         assertEquals(new FrecventaDto(0, 0), gazde45.primiteAdversarLocatie());
         // oaspetii: „gazdele au primit peste 4.5" — 4 cornere primite pe meci → 0/5
@@ -467,17 +477,21 @@ class MatchPreviewServiceTest {
         assertEquals(1.5, statistici.goluri().gazde().proprieLocatie(), 1e-9);
         assertEquals(2.5, statistici.goluri().gazde().totalLocatie(), 1e-9);
 
-        // egal la pauza: modelul HalfMarkets pe aceleasi ferestre
-        HalfMarkets.HalfMarketStats reprize = HalfMarkets.of(gazde, oaspeti);
+        // egal la pauza: λ-ul meciului impartit pe reprize (HalfMarkets.din)
+        MatchPrediction modelMeci = MatchGoalModel.predict(
+                new MatchContext(GoalForm.of(gazde), GoalForm.of(oaspeti), 1.5, 1.1));
+        HalfMarkets.HalfMarketStats reprize = HalfMarkets.din(modelMeci);
         assertEquals(reprize.htDrawRate(), statistici.egaluri().egalPauza(), 1e-9);
         assertEquals(new FrecventaDto(1, 2), statistici.egaluri().pauzaGazde());
         assertEquals(new FrecventaDto(2, 2), statistici.egaluri().pauzaOaspeti());
         // egal final: direct din modelul de goluri al meciului (aceeasi cifra ca predictia)
-        double egalModel = MatchGoalModel.predict(new MatchContext(GoalForm.of(gazde), GoalForm.of(oaspeti), 1.5, 1.1))
-                .sansaEgal();
-        assertEquals(egalModel, statistici.egaluri().egalFinal(), 1e-9);
+        assertEquals(modelMeci.sansaEgal(), statistici.egaluri().egalFinal(), 1e-9);
         assertEquals(new FrecventaDto(1, 2), statistici.egaluri().finalGazde());
         assertEquals(new FrecventaDto(2, 2), statistici.egaluri().finalOaspeti());
+        // pauza sau final egal: gazde 1-1 → 1/2; oaspeti 0-0, 2-2 → 2/2; total 3/4
+        assertEquals(new FrecventaDto(1, 2), statistici.egaluri().pauzaSauFinalGazde());
+        assertEquals(new FrecventaDto(2, 2), statistici.egaluri().pauzaSauFinalOaspeti());
+        assertEquals(new FrecventaDto(3, 4), statistici.egaluri().pauzaSauFinalTotal());
 
         // reprize: ratele modelate + frecventele empirice
         assertEquals(reprize.goalInFirstHalfRate(), statistici.reprize().golRepriza1(), 1e-9);
@@ -506,10 +520,10 @@ class MatchPreviewServiceTest {
 
         // fereastra goala → media ligii 4.0, apoi factorul real de arbitru 1.3 intra in medie
         assertEquals(NegativeBinomial.probabilityOver(4.0 * 1.3,
-                        StatisticiAvansateBuilder.DISPERSIE_CARTONASE, 4.5),
+                        DispersiiCount.IMPLICITE.cartonase(), 4.5),
                 overRate(cartonase, 4.5), 1e-9);
         assertTrue(overRate(cartonase, 4.5)
-                > NegativeBinomial.probabilityOver(4.0, StatisticiAvansateBuilder.DISPERSIE_CARTONASE, 4.5));
+                > NegativeBinomial.probabilityOver(4.0, DispersiiCount.IMPLICITE.cartonase(), 4.5));
     }
 
     @Test

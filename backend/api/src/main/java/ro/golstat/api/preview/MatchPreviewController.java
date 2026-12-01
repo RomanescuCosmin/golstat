@@ -22,7 +22,7 @@ public class MatchPreviewController {
 
     /**
      * Previzualizarea unui meci anume; 404 daca nu exista sau nu e viitor. {@code competitie=curenta} =
-     * ferestrele de forma doar din competitia meciului; implicit {@code toate}. {@code locatie=toate} =
+     * ferestrele de forma doar din competitia si sezonul meciului; implicit {@code toate}. {@code locatie=toate} =
      * ultimele meciuri ale echipelor indiferent de teren; implicit {@code separat} (acasa / deplasare).
      */
     @GetMapping("/{fixtureId}/previzualizare")

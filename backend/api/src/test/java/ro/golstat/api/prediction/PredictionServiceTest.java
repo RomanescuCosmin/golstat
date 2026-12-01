@@ -1,6 +1,5 @@
 package ro.golstat.api.prediction;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -10,7 +9,6 @@ import ro.golstat.api.entity.Fixture;
 import ro.golstat.api.entity.Team;
 import ro.golstat.api.repository.FixtureRepository;
 import ro.golstat.api.repository.TeamRepository;
-import ro.golstat.api.stats.ForteAdversariService;
 import ro.golstat.api.stats.LeagueAverageService;
 import ro.golstat.api.stats.LeagueAverages;
 import ro.golstat.api.stats.MatchHistoryService;
@@ -32,7 +30,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,13 +41,7 @@ class PredictionServiceTest {
     @Mock TeamRepository teams;
     @Mock MatchHistoryService history;
     @Mock LeagueAverageService leagueAverages;
-    @Mock ForteAdversariService forteAdversari;
     @InjectMocks PredictionService service;
-
-    @BeforeEach
-    void forteNeutre() {
-        lenient().when(forteAdversari.pentru(any(), any())).thenReturn(ForteAdversari.fara());
-    }
 
     private static MatchSample sample(int day, boolean home, int gf, int ga) {
         return new MatchSample(LocalDate.of(2025, 5, day), home, gf, ga, 0, 0, null);
@@ -93,6 +84,19 @@ class PredictionServiceTest {
         assertEquals(3, ctx.formaOaspeti().sampleSize());
         assertEquals(3.0 / 2, ctx.formaGazde().avgGoalsFor(), 1e-9);
         assertEquals(4.0 / 3, ctx.formaOaspeti().avgGoalsAgainst(), 1e-9);
+    }
+
+    @Test
+    void buildContext_transmitePondereaR1_siIgnoraForteleAdversarilor() {
+        List<MatchSample> home = List.of(new MatchSample(LocalDate.of(2025, 5, 1), true, 2, 1, 0, 0, null, 1L));
+        List<MatchSample> away = List.of(new MatchSample(LocalDate.of(2025, 5, 1), false, 1, 1, 0, 0, null, 1L));
+        LeagueAverages avg = new LeagueAverages(1.6, 1.2, 0.41);
+        ForteAdversari forte = new ForteAdversari(java.util.Map.of(1L, new ForteAdversari.Forta(3.0, 0.5, 30)), 1.4);
+
+        MatchContext ctx = PredictionService.buildContext(home, away, avg, forte, false);
+
+        assertEquals(0.41, ctx.pondereRepriza1(), 1e-9);
+        assertEquals(PredictionService.buildContext(home, away, avg), ctx);
     }
 
     @Test

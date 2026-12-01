@@ -48,9 +48,18 @@ public class StatsHistoryService {
 
     /** {@code leagueId} null = toate competitiile; altfel doar meciurile din competitia data. */
     public IstoricCounturi istoric(long teamId, OffsetDateTime before, int limit, Long leagueId) {
-        List<Fixture> meciuri = leagueId == null
+        return istoric(teamId, leagueId == null
                 ? fixtures.findRecentForTeam(teamId, TERMINAL, before, PageRequest.of(0, limit))
-                : fixtures.findRecentForTeamInLeague(teamId, leagueId, TERMINAL, before, PageRequest.of(0, limit));
+                : fixtures.findRecentForTeamInLeague(teamId, leagueId, TERMINAL, before, PageRequest.of(0, limit)));
+    }
+
+    /** Doar meciurile din competitia SI sezonul date. */
+    public IstoricCounturi istoric(long teamId, OffsetDateTime before, int limit, long leagueId, int season) {
+        return istoric(teamId, fixtures.findRecentForTeamInLeagueSeason(teamId, leagueId, season, TERMINAL, before,
+                PageRequest.of(0, limit)));
+    }
+
+    private IstoricCounturi istoric(long teamId, List<Fixture> meciuri) {
         if (meciuri.isEmpty()) {
             return IstoricCounturi.gol();
         }
