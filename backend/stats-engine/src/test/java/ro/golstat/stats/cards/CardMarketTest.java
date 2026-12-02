@@ -65,14 +65,14 @@ class CardMarketTest {
     }
 
     @Test
-    void lambdas_aditivK15OnLocationAverages() {
-        // liga 2.0 gazde / 2.2 oaspeti. Gazdele acasa: iau 3, provoaca 2 (n=7); oaspetii in deplasare: iau 1, provoaca 2.5 (n=5)
-        // gazde: (7·3 + 5·2.5 + 15·2.0) / 27 = 63.5/27 = 2.351852; oaspeti: (5·1 + 7·2 + 15·2.2) / 27 = 52/27 = 1.925926
+    void lambdas_doarDinCeleDouaEchipe() {
+        // media ligii (2.0 / 2.2) nu mai conteaza. Gazdele acasa: iau 3, provoaca 2 (n=7); oaspetii: iau 1, provoaca 2.5 (n=5)
+        // gazde: (3 + 2.5) / 2 = 2.75; oaspeti: (1 + 2) / 2 = 1.5
         TeamCountModel.LambdaMeci l = CardMarket.lambdas(2.0, 2.2,
                 new EventCountStats(7, 3, 2),
                 new EventCountStats(5, 1, 2.5));
-        assertEquals(63.5 / 27, l.gazde(), 1e-12);
-        assertEquals(52.0 / 27, l.oaspeti(), 1e-12);
+        assertEquals(2.75, l.gazde(), 1e-12);
+        assertEquals(1.5, l.oaspeti(), 1e-12);
     }
 
     @Test

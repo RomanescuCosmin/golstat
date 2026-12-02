@@ -28,4 +28,11 @@ class BlendNumaratoareTest {
         assertEquals(0.7145833333, BlendNumaratoare.aplica(Tip.CORNERE_GAZDE, 0.80, 7, 14, 0.40), 1e-9);
         assertEquals(0.7145833333, BlendNumaratoare.aplica(Tip.CORNERE_OASPETI, 0.80, 7, 14, 0.40), 1e-9);
     }
+
+    @Test
+    void faraRataLigii_numaratoareaPura() {
+        // model 0.80, numaratoare 7/14 = 0.5 → 0.75·0.80 + 0.25·0.5 = 0.725
+        assertEquals(0.725, BlendNumaratoare.aplica(Tip.CORNERE_GAZDE, 0.80, 7, 14), 1e-12);
+        assertEquals(0.80, BlendNumaratoare.aplica(Tip.CARTONASE_TOTAL, 0.80, 0, 0), 1e-12, "fara meciuri ramane modelul");
+    }
 }

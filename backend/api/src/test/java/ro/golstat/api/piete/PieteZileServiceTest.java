@@ -23,7 +23,6 @@ import ro.golstat.api.repository.InjuryRepository;
 import ro.golstat.api.repository.PlayerRepository;
 import ro.golstat.api.stats.CountLeagueAverageService;
 import ro.golstat.api.stats.FerestreBatchService;
-import ro.golstat.api.stats.LeagueAverageService;
 import ro.golstat.api.stats.MatchHistoryService;
 import ro.golstat.api.stats.RefereeService;
 import ro.golstat.api.stats.StatsHistoryService;
@@ -445,7 +444,7 @@ class PieteZileServiceTest {
     static PieteZileService piete(DateDeTest date) {
         return new PieteZileService(date.fixtures, date.teams, date.leagues, date.teamStats,
                 new FerestreBatchService(date.fixtures, date.teamStats, date.standings, date.halfStats),
-                new LeagueAverageService(date.fixtures), new CountLeagueAverageService(date.teamStats, date.halfStats));
+                new CountLeagueAverageService(date.teamStats, date.halfStats));
     }
 
     static MatchPreviewService preview(DateDeTest date) {
@@ -460,9 +459,9 @@ class PieteZileServiceTest {
         when(players.findAllById(any())).thenReturn(List.of());
 
         return new MatchPreviewService(
-                new PredictionService(date.fixtures, date.teams, history, new LeagueAverageService(date.fixtures)),
+                new PredictionService(date.fixtures, date.teams, history),
                 date.fixtures, history, new StatsHistoryService(date.fixtures, date.teamStats, date.halfStats),
-                new CountLeagueAverageService(date.teamStats, date.halfStats), new LeagueAverageService(date.fixtures),
+                new CountLeagueAverageService(date.teamStats, date.halfStats),
                 new RefereeService(date.teamStats), date.teams,
                 lineups, lineupPlayers, injuries, players, date.teamStats,
                 mock(FixtureEventRepository.class), date.halfStats);

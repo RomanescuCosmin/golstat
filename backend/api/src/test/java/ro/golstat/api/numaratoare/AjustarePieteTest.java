@@ -14,7 +14,6 @@ import ro.golstat.api.preview.StatisticiAvansateDto.PiataDto;
 import ro.golstat.api.preview.StatisticiAvansateDto.PiataEchipaDto;
 import ro.golstat.api.preview.StatisticiAvansateDto.PieteEchipeDto;
 import ro.golstat.api.preview.StatisticiAvansateDto.ReprizeDto;
-import ro.golstat.stats.numaratoare.BlendNumaratoare;
 import ro.golstat.stats.numaratoare.Numaratoare;
 
 import java.time.OffsetDateTime;
@@ -96,12 +95,7 @@ class AjustarePieteTest {
             g.add(meci(100 + i, GAZDE, 50 + i, i, 5, 3, 2, 2));
             o.add(meci(200 + i, 60 + i, OASPETI, i, 2, 6, 1, 1));
         }
-        List<MeciNumarat> liga = new ArrayList<>(g);
-        liga.addAll(o);
-        for (int i = 0; i < 10; i++) {
-            liga.add(meci(300 + i, 70 + i, 80 + i, 20 + i, 4, 4, 3, 3));
-        }
-        NumaratoareMeci n = new NumaratoareMeci(GAZDE, OASPETI, g, o, new RataLigii(liga));
+        NumaratoareMeci n = new NumaratoareMeci(GAZDE, OASPETI, g, o, RataLigii.goala());
 
         PiataEchipaDto cornere = new PiataEchipaDto(5, 4, List.of(linieEchipa(3.5, 0.60)), List.of(linieEchipa(3.5, 0.55)));
         PiataDto cartonase = new PiataDto(List.of(linie(4.5, 0.50)), null, null);
@@ -113,26 +107,22 @@ class AjustarePieteTest {
         Numaratoare.Rezultat rg = n.rezultat(CodPiata.CORNERE_GAZDE_PESTE, 3.5);
         assertEquals(14, rg.reusite());
         assertEquals(28, rg.total());
-        double rataGazde = n.rataLigii(CodPiata.CORNERE_GAZDE_PESTE, 3.5);
-        assertEquals(17.0 / 24, rataGazde, 1e-12, "gazdele din liga: 7 cu 5 + 10 cu 4 peste 3.5, 7 cu 2 sub");
-        assertEquals(round(0.75 * 0.60 + 0.25 * BlendNumaratoare.c10(14, 28, rataGazde)),
+        // numaratoarea pura, fara rata ligii
+        assertEquals(round(0.75 * 0.60 + 0.25 * 14.0 / 28),
                 out.echipe().cornere().gazde().get(0).probabilitate(), 1e-9);
 
         Numaratoare.Rezultat ro = n.rezultat(CodPiata.CORNERE_OASPETI_PESTE, 3.5);
-        double rataOaspeti = n.rataLigii(CodPiata.CORNERE_OASPETI_PESTE, 3.5);
-        assertEquals(round(0.75 * 0.55 + 0.25 * BlendNumaratoare.c10(ro.reusite(), ro.total(), rataOaspeti)),
+        assertEquals(round(0.75 * 0.55 + 0.25 * ro.reusite() / (double) ro.total()),
                 out.echipe().cornere().oaspeti().get(0).probabilitate(), 1e-9);
 
         Numaratoare.Rezultat rc = n.rezultat(CodPiata.CARTONASE_PESTE, 4.5);
-        double rataCart = n.rataLigii(CodPiata.CARTONASE_PESTE, 4.5);
-        assertEquals(round(0.75 * 0.50 + 0.25 * BlendNumaratoare.c10(rc.reusite(), rc.total(), rataCart)),
+        assertEquals(round(0.75 * 0.50 + 0.25 * rc.reusite() / (double) rc.total()),
                 out.cartonase().linii().get(0).probabilitate(), 1e-9);
     }
 
     @Test
-    void amestec_faraRataLigii_ramaneModelul() {
-        List<MeciNumarat> g = List.of(meci(1, GAZDE, 9, 0, 5, 3, 2, 2));
-        NumaratoareMeci n = new NumaratoareMeci(GAZDE, OASPETI, g, List.of(), new RataLigii(g));
+    void amestec_faraMeciuriNumarate_ramaneModelul() {
+        NumaratoareMeci n = new NumaratoareMeci(GAZDE, OASPETI, List.of(), List.of(), RataLigii.goala());
         PiataEchipaDto cornere = new PiataEchipaDto(5, 4, List.of(linieEchipa(3.5, 0.60)), List.of());
         StatisticiAvansateDto s = new StatisticiAvansateDto(null, null, null, null, null, null, null, null, null,
                 null, new PieteEchipeDto(cornere, null, null), null, null);

@@ -18,25 +18,26 @@ class MatchGoalModelTest {
     }
 
     private static MatchPrediction exemplu() {
-        return MatchGoalModel.predict(new MatchContext(form(7, 2.0, 0.9), form(7, 1.4, 1.8), 1.5, 1.1));
+        return MatchGoalModel.predict(new MatchContext(form(7, 2.0, 0.9), form(7, 1.4, 1.8)));
     }
 
     @Test
-    void lambda_componenteTraseSpreMediaLigii_k60() {
+    void lambda_doarDinCeleDouaEchipe_faraMediaLigii() {
         MatchPrediction p = exemplu();
 
-        // atac gazde (7·2.0 + 60·1.5)/67, aparare oaspeti (7·1.8 + 60·1.5)/67 → λGazde = 206.6/134 = 1.54179
-        // atac oaspeti (7·1.4 + 60·1.1)/67, aparare gazde (7·0.9 + 60·1.1)/67 → λOaspeti = 148.1/134 = 1.10522
-        assertEquals(206.6 / 134, p.lambdaGazde(), EPS);
-        assertEquals(148.1 / 134, p.lambdaOaspeti(), EPS);
+        // gazde marcate acasa 2.0, oaspeti primite in deplasare 1.8 → λGazde = 1.9
+        // oaspeti marcate in deplasare 1.4, gazde primite acasa 0.9 → λOaspeti = 1.15
+        assertEquals(1.9, p.lambdaGazde(), EPS);
+        assertEquals(1.15, p.lambdaOaspeti(), EPS);
         assertTrue(p.sansaGazde() > p.sansaOaspeti(), "gazda favorita");
         assertEquals(7, p.esantionGazde());
     }
 
     @Test
-    void tras_formulaShrinkage() {
-        assertEquals((7 * 2.0 + 60 * 1.5) / 67, MatchGoalModel.tras(form(7, 2.0, 0.9), 2.0, 1.5), EPS);
-        assertEquals(1.5, MatchGoalModel.tras(form(0, 0, 0), 0, 1.5), EPS);
+    void oFereastraGoala_conteazaDoarCealaltaEchipa() {
+        MatchPrediction p = MatchGoalModel.predict(new MatchContext(form(0, 0, 0), form(7, 1.4, 1.8)));
+        assertEquals(1.8, p.lambdaGazde(), EPS);
+        assertEquals(1.4, p.lambdaOaspeti(), EPS);
     }
 
     @Test
@@ -48,9 +49,9 @@ class MatchGoalModelTest {
                 ScoreGrid.dixonColes(p.lambdaGazde(), p.lambdaOaspeti(), MatchGoalModel.RHO, MatchGoalModel.MAX_GOALS)
                         .probabilityOverTotal(2.5), EPS);
 
-        // coada modelului include si masa taiata de grila (> 10 goluri / echipa, ~1e-7)
-        assertEquals(CalibrareGoluri.pesteProductie(2, grid.probabilityOverTotal(2.5)), p.linie(2.5).overRate(), 1e-6);
-        assertEquals(CalibrareGoluri.pesteProductie(0, grid.probabilityOverTotal(0.5)), p.linie(0.5).overRate(), 1e-6);
+        // coada modelului include si masa taiata de grila (> 10 goluri / echipa, ~1e-5)
+        assertEquals(CalibrareGoluri.pesteProductie(2, grid.probabilityOverTotal(2.5)), p.linie(2.5).overRate(), 1e-5);
+        assertEquals(CalibrareGoluri.pesteProductie(0, grid.probabilityOverTotal(0.5)), p.linie(0.5).overRate(), 1e-5);
         assertEquals(CalibrareGoluri.EGAL.aplica(grid.draw()), p.sansaEgal(), EPS);
         assertEquals(Math.min(CalibrareGoluri.productie(CalibrareGoluri.GG, grid.btts()), p.linie(1.5).overRate()), p.btts(), 1e-6);
     }
@@ -82,23 +83,23 @@ class MatchGoalModelTest {
     }
 
     @Test
-    void emptyWindows_lambdaEsteMediaLigii() {
-        MatchPrediction p = MatchGoalModel.predict(new MatchContext(form(0, 0, 0), form(0, 0, 0), 1.5, 1.1));
+    void ambeleFerestreGoale_lambdaLaPodea() {
+        MatchPrediction p = MatchGoalModel.predict(new MatchContext(form(0, 0, 0), form(0, 0, 0)));
 
-        assertEquals(1.5, p.lambdaGazde(), EPS);
-        assertEquals(1.1, p.lambdaOaspeti(), EPS);
+        assertEquals(MatchGoalModel.LAMBDA_MINIM, p.lambdaGazde(), EPS);
+        assertEquals(MatchGoalModel.LAMBDA_MINIM, p.lambdaOaspeti(), EPS);
         assertEquals(0, p.esantionGazde());
     }
 
     @Test
-    void ligaFaraGoluri_lambdaLaPodea() {
-        MatchPrediction p = MatchGoalModel.predict(new MatchContext(form(7, 0, 0), form(7, 0, 0), 0, 0));
+    void echipeFaraGoluri_lambdaLaPodea() {
+        MatchPrediction p = MatchGoalModel.predict(new MatchContext(form(7, 0, 0), form(7, 0, 0)));
         assertEquals(MatchGoalModel.LAMBDA_MINIM, p.lambdaGazde(), EPS);
     }
 
     @Test
     void symmetricInputs_giveSymmetricOneXtwo() {
-        MatchPrediction p = MatchGoalModel.predict(new MatchContext(form(12, 1.5, 1.2), form(12, 1.5, 1.2), 1.3, 1.3));
+        MatchPrediction p = MatchGoalModel.predict(new MatchContext(form(12, 1.5, 1.2), form(12, 1.5, 1.2)));
 
         assertEquals(p.lambdaGazde(), p.lambdaOaspeti(), 1e-12);
         assertEquals(p.sansaGazde(), p.sansaOaspeti(), 1e-9);
@@ -120,7 +121,7 @@ class MatchGoalModelTest {
     @Test
     void overLines_descrescatoare_siPondereaR1Transmisa() {
         MatchPrediction p = MatchGoalModel.predict(
-                new MatchContext(form(10, 1.8, 1.0), form(10, 1.2, 1.4), 1.5, 1.1, 0.42));
+                new MatchContext(form(10, 1.8, 1.0), form(10, 1.2, 1.4), 0.42));
 
         double prev = 1.0;
         for (double line : new double[]{0.5, 1.5, 2.5, 3.5, 4.5}) {

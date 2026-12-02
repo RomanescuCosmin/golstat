@@ -15,21 +15,17 @@ class CornereModelTest {
     private static final EventCountStats OASPETI = new EventCountStats(7, 4, 6);
 
     @Test
-    void echipe_multiplicativK15() {
+    void echipe_doarDinCeleDouaEchipe() {
         LambdaMeci l = CornereModel.echipe(5.5, 4.5, GAZDE, OASPETI);
-        // 5.5 × (7·(7/5.5)+15)/22 × (7·(6/5.5)+15)/22 = 5.5 × 1.086777 × 1.028926
-        assertEquals(6.150169, l.gazde(), 1e-6);
-        // 4.5 × ((7·(4/4.5)+15)/22)² = 4.5 × 0.964646²
-        assertEquals(4.187443, l.oaspeti(), 1e-6);
+        // media ligii nu conteaza: gazde (7 batute + 6 primite de oaspeti) / 2, oaspeti (4 + 4) / 2
+        assertEquals(6.5, l.gazde(), 1e-12);
+        assertEquals(4.0, l.oaspeti(), 1e-12);
     }
 
     @Test
-    void total_aditivK20() {
+    void total_sumaCelorDouaEchipe() {
         LambdaMeci l = CornereModel.total(5.5, 4.5, GAZDE, OASPETI);
-        // gazde: (7·7 + 7·6 + 20·5.5)/34 = 201/34; oaspeti: (7·4 + 7·4 + 20·4.5)/34 = 146/34
-        assertEquals(201.0 / 34, l.gazde(), 1e-12);
-        assertEquals(146.0 / 34, l.oaspeti(), 1e-12);
-        assertEquals(347.0 / 34, l.total(), 1e-12);
+        assertEquals(10.5, l.total(), 1e-12);
     }
 
     @Test

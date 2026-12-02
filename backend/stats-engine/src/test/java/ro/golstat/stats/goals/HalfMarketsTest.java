@@ -5,6 +5,10 @@ import ro.golstat.stats.match.MatchContext;
 import ro.golstat.stats.match.MatchGoalModel;
 import ro.golstat.stats.match.MatchPrediction;
 import ro.golstat.stats.math.ScoreGrid;
+import ro.golstat.stats.model.MatchSample;
+
+import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,11 +17,25 @@ class HalfMarketsTest {
 
     private static final double EPS = 1e-9;
 
-    private static final GoalStats FARA_MECIURI = new GoalStats(0, 0, 0, 0, 0);
-
-    /** Ferestre goale → λ = mediile ligii: 1.5 gazde, 1.1 oaspeti. */
+    /** Ferestre in care gazdele marcheaza / oaspetii primesc {@code lambdaGazde} si invers → exact acesti λ. */
     private static MatchPrediction meci(double lambdaGazde, double lambdaOaspeti, double s1) {
-        return MatchGoalModel.predict(new MatchContext(FARA_MECIURI, FARA_MECIURI, lambdaGazde, lambdaOaspeti, s1));
+        return MatchGoalModel.predict(new MatchContext(new GoalStats(7, 0, 0, lambdaGazde, lambdaOaspeti),
+                new GoalStats(7, 0, 0, lambdaOaspeti, lambdaGazde), s1));
+    }
+
+    @Test
+    void pondereEchipe_golurileDeLaPauzaDinMeciurileCelorDouaEchipe() {
+        // gazde: 1-0 (pauza 1-0) si 2-2 (pauza 0-1); oaspeti: 0-1 (pauza 0-0); meciul fara pauza nu conteaza
+        List<MatchSample> gazde = List.of(
+                new MatchSample(LocalDate.of(2026, 11, 1), true, 1, 0, 1, 0, null, null, true),
+                new MatchSample(LocalDate.of(2026, 11, 8), true, 2, 2, 0, 1, null, null, true),
+                new MatchSample(LocalDate.of(2026, 11, 15), true, 3, 0, 0, 0, null, null, false));
+        List<MatchSample> oaspeti = List.of(
+                new MatchSample(LocalDate.of(2026, 11, 2), false, 0, 1, 0, 0, null, null, true));
+
+        // la pauza 1 + 1 + 0 = 2 goluri din 1 + 4 + 1 = 6
+        assertEquals(2.0 / 6, HalfMarkets.pondereRepriza1Echipe(gazde, oaspeti), EPS);
+        assertEquals(HalfMarkets.PONDERE_R1_GLOBALA, HalfMarkets.pondereRepriza1Echipe(List.of(), List.of()), EPS);
     }
 
     @Test
@@ -95,7 +113,7 @@ class HalfMarketsTest {
     @Test
     void esantionul_suntFerestreleMeciului() {
         GoalStats sapte = new GoalStats(7, 0, 0, 1.2, 1.0);
-        MatchPrediction p = MatchGoalModel.predict(new MatchContext(sapte, new GoalStats(5, 0, 0, 1.0, 1.3), 1.5, 1.1));
+        MatchPrediction p = MatchGoalModel.predict(new MatchContext(sapte, new GoalStats(5, 0, 0, 1.0, 1.3)));
         assertEquals(12, HalfMarkets.din(p).sampleSize());
     }
 }

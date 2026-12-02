@@ -30,15 +30,12 @@ import ro.golstat.api.repository.TeamRepository;
 import ro.golstat.api.stats.CountLeagueAverageService;
 import ro.golstat.api.stats.CountLeagueAverages;
 import ro.golstat.api.stats.IstoricCounturi;
-import ro.golstat.api.stats.LeagueAverageService;
-import ro.golstat.api.stats.LeagueAverages;
 import ro.golstat.api.stats.MatchHistoryService;
 import ro.golstat.api.stats.RefereeService;
 import ro.golstat.api.stats.StatsHistoryService;
 import ro.golstat.common.GolstatConstants;
 import ro.golstat.stats.cards.RefereeFactor;
 import ro.golstat.stats.counts.DispersiiCount;
-import ro.golstat.stats.goals.CalibrareGoluri;
 import ro.golstat.stats.goals.GoalForm;
 import ro.golstat.stats.goals.HalfMarkets;
 import ro.golstat.stats.match.MatchContext;
@@ -46,7 +43,6 @@ import ro.golstat.stats.match.MatchGoalModel;
 import ro.golstat.stats.match.MatchPrediction;
 import ro.golstat.stats.math.NegativeBinomial;
 import ro.golstat.stats.math.Poisson;
-import ro.golstat.stats.math.ScoreGrid;
 import ro.golstat.stats.model.EventCountSample;
 import ro.golstat.stats.model.MatchSample;
 
@@ -82,7 +78,6 @@ class MatchPreviewServiceTest {
     @Mock MatchHistoryService history;
     @Mock StatsHistoryService statsHistory;
     @Mock CountLeagueAverageService countAverages;
-    @Mock LeagueAverageService leagueAverages;
     @Mock RefereeService referees;
     @Mock TeamRepository teams;
     @Mock FixtureLineupRepository lineups;
@@ -172,7 +167,6 @@ class MatchPreviewServiceTest {
         when(fixtures.findById(100L)).thenReturn(Optional.of(nsFixture()));
         when(statsHistory.istoric(anyLong(), any(), anyInt(), isNull())).thenReturn(IstoricCounturi.gol());
         when(countAverages.averages(any(), any(), any())).thenReturn(new CountLeagueAverages(10.0, 24.0, 4.0, 25.0, 9.0));
-        when(leagueAverages.averages(anyLong(), anyInt(), any())).thenReturn(new LeagueAverages(1.5, 1.1));
         when(referees.factor(any(), anyDouble(), any())).thenReturn(RefereeFactor.NEUTRAL);
     }
 
@@ -266,7 +260,7 @@ class MatchPreviewServiceTest {
     }
 
     @Test
-    void previzualizare_fereastraGoala_pietePeMediaLigii_faraCrash() {
+    void previzualizare_fereastraGoala_faraMediaLigii_faraCrash() {
         stubHappyPath();
         when(history.lastMatches(anyLong(), any(), anyInt(), isNull())).thenReturn(List.of());
         when(fixtures.findHeadToHead(anyLong(), anyLong(), any(), any(), any())).thenReturn(List.of());
@@ -275,22 +269,16 @@ class MatchPreviewServiceTest {
         PrevizualizareMeciDto dto = service.previzualizare(100L);
         StatisticiAvansateDto statistici = dto.statistici();
 
-        // fara istoric → λ-urile cad pe media ligii; liniile cerute de piata
+        // fara istoric si fara media ligii → asteptari 0 (pe /piete piata nu se trimite, esantion 0)
         assertEquals(List.of(7.5, 8.5, 9.5, 10.5),
                 statistici.cornere().linii().stream().map(StatisticiAvansateDto.LinieDto::linie).toList());
-        // cornere: NB pe total cu r-ul ligii (aici implicit: CountLeagueAverages fara dispersii estimate)
-        assertEquals(NegativeBinomial.probabilityOver(10.0, DispersiiCount.IMPLICITE.cornereTotal(), 8.5),
-                overRate(statistici.cornere(), 8.5), 1e-9);
-        assertEquals(NegativeBinomial.probabilityOver(24.0, StatisticiAvansateBuilder.DISPERSIE_FAULTURI, 24.5),
-                overRate(statistici.faulturi(), 24.5), 1e-9);
-        assertEquals(NegativeBinomial.probabilityOver(4.0, DispersiiCount.IMPLICITE.cartonase(), 4.5),
-                overRate(statistici.cartonase(), 4.5), 1e-9);
-        // goluri: fara forma λ = mediile ligii 1.5 / 1.1 (× FACTOR), grila Poisson calibrata Platt
+        assertEquals(0.0, overRate(statistici.cornere(), 8.5), 1e-9);
+        assertEquals(0.0, overRate(statistici.faulturi(), 24.5), 1e-9);
+        assertEquals(0.0, overRate(statistici.cartonase(), 4.5), 1e-9);
+        // goluri: λ la podea
         assertEquals(List.of(1.5, 2.5, 3.5),
                 statistici.goluri().linii().stream().map(StatisticiAvansateDto.LinieDto::linie).toList());
-        assertEquals(CalibrareGoluri.pesteProductie(2, ScoreGrid.dixonColes(MatchGoalModel.FACTOR * 1.5,
-                        MatchGoalModel.FACTOR * 1.1, MatchGoalModel.RHO, MatchGoalModel.MAX_GOALS).probabilityOverTotal(2.5)),
-                overRate(statistici.goluri(), 2.5), 1e-6);
+        assertTrue(overRate(statistici.goluri(), 2.5) < 0.01);
         // frecventele goale si mediile null = "fara date"
         StatisticiAvansateDto.LinieDto linie = statistici.cornere().linii().get(0);
         assertEquals(new FrecventaDto(0, 0), linie.gazdeLocatie());
@@ -326,8 +314,8 @@ class MatchPreviewServiceTest {
         PrevizualizareMeciDto dto = service.previzualizare(100L);
         StatisticiAvansateDto.PiataDto piata = dto.statistici().cornere();
 
-        // total (aditiv K=20): gazde (5·5 + 20·5)/25 = 5, oaspeti (5·4 + 20·5)/25 = 4.8 (gazdele primesc 4) → NB(9.8)
-        assertEquals(NegativeBinomial.probabilityOver(9.8, DispersiiCount.IMPLICITE.cornereTotal(), 8.5),
+        // total fara media ligii: gazde bat 5 (oaspetii fara date), oaspetii = cat primesc gazdele, 4 → NB(9)
+        assertEquals(NegativeBinomial.probabilityOver(9.0, DispersiiCount.IMPLICITE.cornereTotal(), 8.5),
                 overRate(piata, 8.5), 1e-9);
         double w = 5.0 / 8.0;
         // frecvente pentru legenda: 9 > 8.5 in 5/5 acasa, 9 < 9.5 → 0/5
@@ -338,11 +326,10 @@ class MatchPreviewServiceTest {
         assertEquals(new FrecventaDto(0, 0), peste85.oaspetiLocatie());
         StatisticiAvansateDto.LinieDto peste95 = piata.linii().get(2);
         assertEquals(new FrecventaDto(0, 5), peste95.gazdeLocatie());
-        // piata per echipa (multiplicativ K=15): λ gazde 5 (bat 5 acasa, adversarul fara date),
-        // λ oaspeti = 5 × 1 × (5·(4/5)+15)/20 = 4.75
+        // piata per echipa: λ gazde 5 (bat 5 acasa, adversarul fara date), λ oaspeti 4 (cat primesc gazdele)
         StatisticiAvansateDto.PiataEchipaDto echipe = dto.statistici().echipe().cornere();
         assertEquals(5.0, echipe.asteptareGazde(), 1e-9);
-        assertEquals(4.75, echipe.asteptareOaspeti(), 1e-9);
+        assertEquals(4.0, echipe.asteptareOaspeti(), 1e-9);
         StatisticiAvansateDto.LinieEchipaDto gazde45 = echipe.gazde().get(2);
         assertEquals(4.5, gazde45.linie());
         assertEquals(NegativeBinomial.probabilityOver(5.0, DispersiiCount.IMPLICITE.cornereEchipa(), 4.5),
@@ -453,7 +440,6 @@ class MatchPreviewServiceTest {
         when(fixtures.findById(100L)).thenReturn(Optional.of(nsFixture()));
         when(statsHistory.istoric(anyLong(), any(), anyInt(), isNull())).thenReturn(IstoricCounturi.gol());
         when(countAverages.averages(any(), any(), any())).thenReturn(new CountLeagueAverages(10.0, 24.0, 4.0, 25.0, 9.0));
-        when(leagueAverages.averages(anyLong(), anyInt(), any())).thenReturn(new LeagueAverages(1.5, 1.1));
         when(referees.factor(any(), anyDouble(), any())).thenReturn(RefereeFactor.NEUTRAL);
         when(fixtures.findHeadToHead(anyLong(), anyLong(), any(), any(), any())).thenReturn(List.of());
         when(teams.findAllById(any())).thenReturn(List.of());
@@ -479,7 +465,7 @@ class MatchPreviewServiceTest {
 
         // egal la pauza: λ-ul meciului impartit pe reprize (HalfMarkets.din)
         MatchPrediction modelMeci = MatchGoalModel.predict(
-                new MatchContext(GoalForm.of(gazde), GoalForm.of(oaspeti), 1.5, 1.1));
+                new MatchContext(GoalForm.of(gazde), GoalForm.of(oaspeti), HalfMarkets.pondereRepriza1Echipe(gazde, oaspeti)));
         HalfMarkets.HalfMarketStats reprize = HalfMarkets.din(modelMeci);
         assertEquals(reprize.htDrawRate(), statistici.egaluri().egalPauza(), 1e-9);
         assertEquals(new FrecventaDto(1, 2), statistici.egaluri().pauzaGazde());
@@ -510,15 +496,18 @@ class MatchPreviewServiceTest {
         when(fixtures.findById(100L)).thenReturn(Optional.of(meci));
         when(statsHistory.istoric(anyLong(), any(), anyInt(), isNull())).thenReturn(IstoricCounturi.gol());
         when(countAverages.averages(any(), any(), any())).thenReturn(new CountLeagueAverages(10.0, 24.0, 4.0, 25.0, 9.0));
-        when(leagueAverages.averages(anyLong(), anyInt(), any())).thenReturn(new LeagueAverages(1.5, 1.1));
         when(referees.factor(eq("M. Oliver"), eq(4.0), any())).thenReturn(1.3);
+        // gazdele: 3 meciuri acasa cu 2 cartonase luate si 2 provocate; oaspetii fara date
+        when(statsHistory.istoric(eq(10L), any(), anyInt(), isNull())).thenReturn(new IstoricCounturi(
+                List.of(), List.of(), List.of(count(9, true, 2, 2), count(8, true, 2, 2), count(7, true, 2, 2)),
+                List.of(), List.of(), List.of()));
         when(history.lastMatches(anyLong(), any(), anyInt(), isNull())).thenReturn(List.of());
         when(fixtures.findHeadToHead(anyLong(), anyLong(), any(), any(), any())).thenReturn(List.of());
         when(teams.findAllById(any())).thenReturn(List.of());
 
         StatisticiAvansateDto.PiataDto cartonase = service.previzualizare(100L).statistici().cartonase();
 
-        // fereastra goala → media ligii 4.0, apoi factorul real de arbitru 1.3 intra in medie
+        // doar echipele: gazde 2 + oaspeti 2 (cat provoaca gazdele) = 4.0, apoi factorul real de arbitru 1.3
         assertEquals(NegativeBinomial.probabilityOver(4.0 * 1.3,
                         DispersiiCount.IMPLICITE.cartonase(), 4.5),
                 overRate(cartonase, 4.5), 1e-9);
@@ -545,7 +534,6 @@ class MatchPreviewServiceTest {
         when(fixtures.findById(100L)).thenReturn(Optional.of(meci));
         when(statsHistory.istoric(anyLong(), any(), anyInt(), isNull())).thenReturn(IstoricCounturi.gol());
         when(countAverages.averages(any(), any(), any())).thenReturn(new CountLeagueAverages(10.0, 24.0, 4.0, 25.0, 9.0));
-        when(leagueAverages.averages(anyLong(), anyInt(), any())).thenReturn(new LeagueAverages(1.5, 1.1));
         when(referees.factor(any(), anyDouble(), any())).thenReturn(RefereeFactor.NEUTRAL);
         when(history.lastMatches(anyLong(), any(), anyInt(), isNull())).thenReturn(List.of());
         when(fixtures.findHeadToHead(anyLong(), anyLong(), any(), any(), any())).thenReturn(List.of());
@@ -588,7 +576,6 @@ class MatchPreviewServiceTest {
         when(fixtures.findById(100L)).thenReturn(Optional.of(meci));
         when(statsHistory.istoric(anyLong(), any(), anyInt(), isNull())).thenReturn(IstoricCounturi.gol());
         when(countAverages.averages(any(), any(), any())).thenReturn(new CountLeagueAverages(10.0, 24.0, 4.0, 25.0, 9.0));
-        when(leagueAverages.averages(anyLong(), anyInt(), any())).thenReturn(new LeagueAverages(1.5, 1.1));
         when(referees.factor(any(), anyDouble(), any())).thenReturn(RefereeFactor.NEUTRAL);
         when(history.lastMatches(anyLong(), any(), anyInt(), isNull())).thenReturn(List.of());
         when(fixtures.findHeadToHead(anyLong(), anyLong(), any(), any(), any())).thenReturn(List.of());
@@ -619,7 +606,6 @@ class MatchPreviewServiceTest {
         when(fixtures.findById(100L)).thenReturn(Optional.of(meci));
         when(statsHistory.istoric(anyLong(), any(), anyInt(), isNull())).thenReturn(IstoricCounturi.gol());
         when(countAverages.averages(any(), any(), any())).thenReturn(new CountLeagueAverages(10.0, 24.0, 4.0, 25.0, 9.0));
-        when(leagueAverages.averages(anyLong(), anyInt(), any())).thenReturn(new LeagueAverages(1.5, 1.1));
         when(referees.factor(any(), anyDouble(), any())).thenReturn(RefereeFactor.NEUTRAL);
         when(history.lastMatches(anyLong(), any(), anyInt(), isNull())).thenReturn(List.of());
         when(fixtures.findHeadToHead(anyLong(), anyLong(), any(), any(), any())).thenReturn(List.of());
@@ -646,7 +632,6 @@ class MatchPreviewServiceTest {
         when(fixtures.findById(100L)).thenReturn(Optional.of(meci));
         when(statsHistory.istoric(anyLong(), any(), anyInt(), isNull())).thenReturn(IstoricCounturi.gol());
         when(countAverages.averages(any(), any(), any())).thenReturn(new CountLeagueAverages(10.0, 24.0, 4.0, 25.0, 9.0));
-        when(leagueAverages.averages(anyLong(), anyInt(), any())).thenReturn(new LeagueAverages(1.5, 1.1));
         when(referees.factor(any(), anyDouble(), any())).thenReturn(RefereeFactor.NEUTRAL);
         when(history.lastMatches(anyLong(), any(), anyInt(), isNull())).thenReturn(List.of());
         when(fixtures.findHeadToHead(anyLong(), anyLong(), any(), any(), any())).thenReturn(List.of());
@@ -752,7 +737,6 @@ class MatchPreviewServiceTest {
         when(fixtures.findById(100L)).thenReturn(Optional.of(meci));
         when(statsHistory.istoric(anyLong(), any(), anyInt(), isNull())).thenReturn(IstoricCounturi.gol());
         when(countAverages.averages(any(), any(), any())).thenReturn(new CountLeagueAverages(10.0, 24.0, 4.0, 25.0, 9.0));
-        when(leagueAverages.averages(anyLong(), anyInt(), any())).thenReturn(new LeagueAverages(1.5, 1.1));
         when(referees.factor(any(), anyDouble(), any())).thenReturn(RefereeFactor.NEUTRAL);
         when(history.lastMatches(anyLong(), any(), anyInt(), isNull())).thenReturn(List.of());
         when(fixtures.findHeadToHead(anyLong(), anyLong(), any(), any(), any())).thenReturn(List.of());

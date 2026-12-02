@@ -1,6 +1,5 @@
 package ro.golstat.stats.counts;
 
-import ro.golstat.stats.cards.CardMarket;
 import ro.golstat.stats.counts.TeamCountModel.LambdaMeci;
 
 import java.util.ArrayDeque;
@@ -15,7 +14,9 @@ import java.util.function.Function;
 
 /**
  * Estimeaza dispersiile ({@link DispersiiCount}) pe fiecare liga, reluand cronologic meciurile jucate: pentru
- * fiecare meci de campionat se calculeaza λ-urile exact ca in aplicatie (ultimele {@value #FEREASTRA} meciuri pe
+ * fiecare meci de campionat se calculeaza λ-urile in forma clasica, ancorata pe liga (backtest 2026-12-01: aplicatia
+ * nu mai foloseste media ligii in procente, dar r estimat pe reziduurile λ-urilor fara liga iese mult prea mic si
+ * subestima cornerele cu pana la 19 puncte; liga ramane doar aici, pentru forma distributiei) (ultimele {@value #FEREASTRA} meciuri pe
  * locatie din ultimele {@value #ISTORIC} ale echipei, toate competitiile; media ligii+sezonului din meciurile
  * dinainte), apoi reziduul fata de valoarea reala intra in {@link DispersieMomente}. O liga cu sub
  * {@value #MIN_OBSERVATII} observatii cade pe estimarea globala, iar aceea pe {@link DispersiiCount#IMPLICITE}.
@@ -93,18 +94,18 @@ public final class DispersieLiga {
             double mO = medie(medii, 1, MEDIE_CORNERE_IMPLICITA);
             EventCountStats g = forma(istoric, m.gazde(), true, Meci::cornereGazde, Meci::cornereOaspeti);
             EventCountStats o = forma(istoric, m.oaspeti(), false, Meci::cornereGazde, Meci::cornereOaspeti);
-            LambdaMeci echipe = CornereModel.echipe(mG, mO, g, o);
+            LambdaMeci echipe = TeamCountModel.lambdas(mG, mO, g, o, TeamCountModel.Forma.MULTIPLICATIV, 15);
             adauga(liga, global, Tip.CORNERE_ECHIPA, echipe.gazde(), m.cornereGazde());
             adauga(liga, global, Tip.CORNERE_ECHIPA, echipe.oaspeti(), m.cornereOaspeti());
-            adauga(liga, global, Tip.CORNERE_TOTAL, CornereModel.total(mG, mO, g, o).total(),
+            adauga(liga, global, Tip.CORNERE_TOTAL, TeamCountModel.lambdas(mG, mO, g, o, TeamCountModel.Forma.ADITIV, 20).total(),
                     m.cornereGazde() + m.cornereOaspeti());
         }
         if (m.cartonaseGazde() != null && m.cartonaseOaspeti() != null) {
             double mG = medie(medii, 3, MEDIE_CARTONASE_IMPLICITA);
             double mO = medie(medii, 4, MEDIE_CARTONASE_IMPLICITA);
-            LambdaMeci l = CardMarket.lambdas(mG, mO,
+            LambdaMeci l = TeamCountModel.lambdas(mG, mO,
                     forma(istoric, m.gazde(), true, Meci::cartonaseGazde, Meci::cartonaseOaspeti),
-                    forma(istoric, m.oaspeti(), false, Meci::cartonaseGazde, Meci::cartonaseOaspeti));
+                    forma(istoric, m.oaspeti(), false, Meci::cartonaseGazde, Meci::cartonaseOaspeti), TeamCountModel.Forma.ADITIV, 15);
             adauga(liga, global, Tip.CARTONASE, l.total(), m.cartonaseGazde() + m.cartonaseOaspeti());
             adauga(liga, global, Tip.CARTONASE_ECHIPA, l.gazde(), m.cartonaseGazde());
             adauga(liga, global, Tip.CARTONASE_ECHIPA, l.oaspeti(), m.cartonaseOaspeti());

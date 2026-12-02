@@ -9,7 +9,6 @@ import ro.golstat.api.entity.Fixture;
 import ro.golstat.api.entity.Team;
 import ro.golstat.api.repository.FixtureRepository;
 import ro.golstat.api.repository.TeamRepository;
-import ro.golstat.api.stats.LeagueAverageService;
 import ro.golstat.api.stats.LeagueAverages;
 import ro.golstat.api.stats.MatchHistoryService;
 import ro.golstat.common.GolstatConstants;
@@ -40,7 +39,6 @@ class PredictionServiceTest {
     @Mock FixtureRepository fixtures;
     @Mock TeamRepository teams;
     @Mock MatchHistoryService history;
-    @Mock LeagueAverageService leagueAverages;
     @InjectMocks PredictionService service;
 
     private static MatchSample sample(int day, boolean home, int gf, int ga) {
@@ -68,7 +66,7 @@ class PredictionServiceTest {
     }
 
     @Test
-    void buildContext_usesLast7OnLocationAndSplitLeagueAverages() {
+    void buildContext_usesLast7OnLocation_faraMediaLigii() {
         // gazda: 2 meciuri acasa + 3 in deplasare → forma doar pe cele 2 de acasa
         List<MatchSample> home = List.of(sample(1, true, 2, 1), sample(2, true, 1, 0),
                 sample(3, false, 0, 2), sample(4, false, 1, 1), sample(5, false, 2, 2));
@@ -76,10 +74,8 @@ class PredictionServiceTest {
         List<MatchSample> away = List.of(sample(1, false, 1, 1), sample(2, true, 0, 0),
                 sample(3, false, 2, 1), sample(4, false, 1, 2));
 
-        MatchContext ctx = PredictionService.buildContext(home, away, new LeagueAverages(1.6, 1.2));
+        MatchContext ctx = PredictionService.buildContext(home, away, false);
 
-        assertEquals(1.6, ctx.mediaLigaGazde(), 1e-9);
-        assertEquals(1.2, ctx.mediaLigaOaspeti(), 1e-9);
         assertEquals(2, ctx.formaGazde().sampleSize());
         assertEquals(3, ctx.formaOaspeti().sampleSize());
         assertEquals(3.0 / 2, ctx.formaGazde().avgGoalsFor(), 1e-9);
@@ -87,16 +83,17 @@ class PredictionServiceTest {
     }
 
     @Test
-    void buildContext_transmitePondereaR1_siIgnoraForteleAdversarilor() {
-        List<MatchSample> home = List.of(new MatchSample(LocalDate.of(2025, 5, 1), true, 2, 1, 0, 0, null, 1L));
-        List<MatchSample> away = List.of(new MatchSample(LocalDate.of(2025, 5, 1), false, 1, 1, 0, 0, null, 1L));
+    void buildContext_pondereaR1DinMeciurileEchipelor_siIgnoraLigaSiForteleAdversarilor() {
+        // la pauza 1-0 si 1-1: 3 goluri din 5
+        List<MatchSample> home = List.of(new MatchSample(LocalDate.of(2025, 5, 1), true, 2, 1, 1, 0, null, 1L));
+        List<MatchSample> away = List.of(new MatchSample(LocalDate.of(2025, 5, 1), false, 1, 1, 1, 1, null, 1L));
         LeagueAverages avg = new LeagueAverages(1.6, 1.2, 0.41);
         ForteAdversari forte = new ForteAdversari(java.util.Map.of(1L, new ForteAdversari.Forta(3.0, 0.5, 30)), 1.4);
 
         MatchContext ctx = PredictionService.buildContext(home, away, avg, forte, false);
 
-        assertEquals(0.41, ctx.pondereRepriza1(), 1e-9);
-        assertEquals(PredictionService.buildContext(home, away, avg), ctx);
+        assertEquals(3.0 / 5, ctx.pondereRepriza1(), 1e-9);
+        assertEquals(PredictionService.buildContext(home, away, false), ctx);
     }
 
     @Test
@@ -108,7 +105,6 @@ class PredictionServiceTest {
                 sample(1, true, 2, 1), sample(2, true, 3, 1), sample(3, true, 2, 0)));
         when(history.lastMatches(eq(20L), any(), anyInt())).thenReturn(List.of(
                 sample(1, false, 1, 1), sample(2, false, 0, 2), sample(3, false, 1, 2)));
-        when(leagueAverages.averages(eq(39L), eq(2025), any())).thenReturn(new LeagueAverages(1.6, 1.2));
 
         Optional<PredictieMeciDto> result = service.predict(100L);
 
@@ -130,7 +126,6 @@ class PredictionServiceTest {
         when(teams.findAllById(List.of(10L, 20L)))
                 .thenReturn(List.of(team(10L, "FC Gazde", "http://logo/10.png")));
         when(history.lastMatches(anyLong(), any(), anyInt())).thenReturn(List.of());
-        when(leagueAverages.averages(eq(39L), eq(2025), any())).thenReturn(new LeagueAverages(1.6, 1.2));
 
         PredictieMeciDto dto = service.predict(100L).orElseThrow();
 
@@ -150,7 +145,6 @@ class PredictionServiceTest {
         when(teams.findAllById(List.of(10L, 20L))).thenReturn(List.of(
                 team(10L, "FC Gazde", "http://logo/10.png"), team(20L, "FC Oaspeti", "http://logo/20.png")));
         when(history.lastMatches(anyLong(), any(), anyInt())).thenReturn(List.of());
-        when(leagueAverages.averages(eq(39L), eq(2025), any())).thenReturn(new LeagueAverages(1.6, 1.2));
 
         PredictieMeciDto dto = service.predict(100L).orElseThrow();
 
@@ -164,7 +158,6 @@ class PredictionServiceTest {
         when(fixtures.findById(100L)).thenReturn(Optional.of(nsFixture()));
         when(teams.findAllById(List.of(10L, 20L))).thenReturn(List.of());
         when(history.lastMatches(anyLong(), any(), anyInt())).thenReturn(List.of());
-        when(leagueAverages.averages(eq(39L), eq(2025), any())).thenReturn(new LeagueAverages(1.6, 1.2));
 
         assertNull(service.predict(100L).orElseThrow().rezultat());
     }
