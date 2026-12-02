@@ -4,7 +4,7 @@ import { IconGrid } from '../ui/icons';
 import { MeniuMaiMult } from './MeniuMaiMult';
 import { IN_BARA_JOS, SECTIUNI, sectiuneActiva } from './navigatie';
 
-/** Bara de navigare fixa de jos (mobil + tableta): patru sectiuni principale + „Mai mult". */
+/** Bara de navigare fixa de jos, pe toate ecranele: patru sectiuni principale + „Mai mult" (pe ecran mare e si hamburgerul). */
 export function BaraNavigareJos() {
   const { pathname } = useLocation();
   const [meniu, setMeniu] = useState(false);
@@ -18,9 +18,9 @@ export function BaraNavigareJos() {
     <>
       <nav
         aria-label="Navigație principală"
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line/70 bg-card/90 backdrop-blur-xl lg:hidden"
+        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur-md"
       >
-        <ul className="mx-auto grid h-16 max-w-2xl grid-cols-5">
+        <ul className="mx-auto grid h-16 w-full max-w-[760px] grid-cols-5">
           {principale.map((s) => {
             const Icon = s.icon;
             const eActiva = activa?.eticheta === s.eticheta;

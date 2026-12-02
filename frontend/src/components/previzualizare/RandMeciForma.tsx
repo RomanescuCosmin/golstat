@@ -36,7 +36,7 @@ export function RandMeciForma({ meci, echipa, cuData = true }: { meci: FormaMeci
       </span>
       <span
         title={meci.acasa ? 'acasă' : 'deplasare'}
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-bold text-white ${CULOARE[meci.rezultat]}`}
+        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-bold text-onprimary ${CULOARE[meci.rezultat]}`}
       >
         {meci.rezultat}
       </span>

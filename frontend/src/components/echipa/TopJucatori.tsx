@@ -19,7 +19,7 @@ interface CardJucatorProps {
 function CardJucator({ titlu, jucator, unitate, icon, titluClass = 'text-ink2' }: CardJucatorProps) {
   const valoare = useCountUp(jucator.valoare);
   const continut = (
-    <Card className="h-full p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-cardHover">
+    <Card className="h-full p-4 transition duration-200">
       <p className={`text-[11px] font-semibold uppercase tracking-wide ${titluClass}`}>{titlu}</p>
       <div className="mt-3 flex items-center gap-3">
         {jucator.foto ? (

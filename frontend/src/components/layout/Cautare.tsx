@@ -155,7 +155,7 @@ export function Cautare({ plin = false, onAles }: CautareProps = {}) {
         onFocus={() => setDeschis(true)}
         onKeyDown={onKeyDown}
         autoFocus={plin}
-        className={`${plin ? 'h-11 w-full text-base' : 'h-10 w-64 xl:w-80 text-sm'} rounded-full border border-line bg-bg pl-9 pr-3 text-ink placeholder:text-ink2 focus:outline-none focus:ring-2 focus:ring-primary/40`}
+        className={`${plin ? 'h-11 w-full text-base' : 'h-10 w-64 text-sm'} rounded-full border border-line bg-bg pl-9 pr-3 text-ink placeholder:text-ink2 focus:outline-none focus:ring-2 focus:ring-primary/40`}
       />
 
       {arataDropdown && (

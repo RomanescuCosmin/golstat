@@ -153,7 +153,7 @@ export function CalendarPerioada({
                   aria-pressed={capat}
                   className={`h-8 rounded-md text-sm tabular-nums transition ${
                     capat
-                      ? 'bg-primary font-bold text-white'
+                      ? 'bg-primary font-bold text-onprimary'
                       : inInterval
                         ? 'bg-primary/15 text-ink'
                         : blocata

@@ -36,7 +36,7 @@ describe('BaraNavigareJos', () => {
 
     const meniu = screen.getByRole('dialog', { name: 'Mai mult' });
     expect(meniu).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Statistici' }));
+    await user.click(screen.getByRole('link', { name: /^Statistici/ }));
 
     expect(screen.getByTestId('ruta')).toHaveTextContent('/statistici');
     expect(screen.queryByRole('dialog')).toBeNull();

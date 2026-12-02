@@ -10,7 +10,7 @@ export function ComutatorOre({ valoare, onSchimba }: { valoare: number | null; o
       onClick={() => onSchimba(v)}
       aria-pressed={valoare === v}
       className={`whitespace-nowrap rounded-md px-3 py-1 text-xs font-semibold transition ${
-        valoare === v ? 'bg-primary text-white' : 'text-ink2 hover:text-ink'
+        valoare === v ? 'bg-primary text-onprimary' : 'text-ink2 hover:text-ink'
       }`}
     >
       {eticheta}

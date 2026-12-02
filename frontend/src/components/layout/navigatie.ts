@@ -18,6 +18,8 @@ type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
 export interface SectiuneNav {
   eticheta: string;
+  /** Subtitlul din meniul „Mai mult". */
+  descriere: string;
   icon: Icon;
   to: string;
   end?: boolean;
@@ -27,17 +29,17 @@ export interface SectiuneNav {
 
 /** Sursa unica a navigatiei: sidebar-ul de desktop, bara de jos si meniul „Mai mult". */
 export const SECTIUNI: SectiuneNav[] = [
-  { eticheta: 'Meciuri', icon: IconMeciuri, to: '/', end: true, rute: ['/', '/meci/:fixtureId', '/meci/:fixtureId/centru'] },
-  { eticheta: 'Live', icon: IconLive, to: '/live', rute: ['/live'] },
-  { eticheta: 'Program', icon: IconCalendar, to: '/program', rute: ['/program'] },
-  { eticheta: 'Competiții', icon: IconTrophy, to: '/competitie/39', rute: ['/competitie/:leagueId'] },
-  { eticheta: 'Statistici', icon: IconChart, to: '/statistici', rute: ['/statistici'] },
-  { eticheta: 'Piețe', icon: IconDiamond, to: '/piete', rute: ['/piete'] },
-  { eticheta: 'Echipe', icon: IconShield, to: '/echipe', rute: ['/echipe', '/echipa/:teamId'] },
-  { eticheta: 'Jucători', icon: IconUser, to: '/jucatori', rute: ['/jucatori', '/jucator/:playerId'] },
-  { eticheta: 'Știri', icon: IconStiri, to: '/stiri', rute: ['/stiri'] },
-  { eticheta: 'Favorite', icon: IconStar, to: '/favorite', rute: ['/favorite'] },
-  { eticheta: 'Setări', icon: IconGear, to: '/setari', rute: ['/setari'] },
+  { eticheta: 'Meciuri', descriere: 'Meciurile zilei, cu șansele 1X2', icon: IconMeciuri, to: '/', end: true, rute: ['/', '/meci/:fixtureId', '/meci/:fixtureId/centru'] },
+  { eticheta: 'Live', descriere: 'Scoruri în timp real', icon: IconLive, to: '/live', rute: ['/live'] },
+  { eticheta: 'Program', descriere: 'Meciurile din următoarele 7 zile', icon: IconCalendar, to: '/program', rute: ['/program'] },
+  { eticheta: 'Competiții', descriere: 'Clasamente, grupe și etape', icon: IconTrophy, to: '/competitie/39', rute: ['/competitie/:leagueId'] },
+  { eticheta: 'Statistici', descriere: 'Medii pe ligă: goluri, cornere, cartonașe', icon: IconChart, to: '/statistici', rute: ['/statistici'] },
+  { eticheta: 'Piețe', descriere: 'Cele mai mari șanse pe piețe', icon: IconDiamond, to: '/piete', rute: ['/piete'] },
+  { eticheta: 'Echipe', descriere: 'Forma și statisticile fiecărei echipe', icon: IconShield, to: '/echipe', rute: ['/echipe', '/echipa/:teamId'] },
+  { eticheta: 'Jucători', descriere: 'Topuri de marcatori și pasatori', icon: IconUser, to: '/jucatori', rute: ['/jucatori', '/jucator/:playerId'] },
+  { eticheta: 'Știri', descriere: 'Noutăți din competiții', icon: IconStiri, to: '/stiri', rute: ['/stiri'] },
+  { eticheta: 'Favorite', descriere: 'Echipele și meciurile urmărite', icon: IconStar, to: '/favorite', rute: ['/favorite'] },
+  { eticheta: 'Setări', descriere: 'Temă, sunet la gol, fus orar', icon: IconGear, to: '/setari', rute: ['/setari'] },
 ];
 
 /** Sectiunile cu loc fix in bara de jos de pe mobil; restul stau in meniul „Mai mult". */
@@ -67,3 +69,6 @@ export function antetRuta(pathname: string): AntetRuta {
   if (matchPath({ path: '/profil', end: true }, pathname)) return { titlu: 'Profil', detaliu: false };
   return { titlu: sectiuneActiva(pathname)?.eticheta ?? 'golstat', detaliu: false };
 }
+
+/** Latimea continutului: coloana de aplicatie pe telefon/tableta, aproape toata pagina pe ecran mare (ca un site). */
+export const LATIME_COLOANA = 'max-w-[760px] lg:max-w-[1440px]';

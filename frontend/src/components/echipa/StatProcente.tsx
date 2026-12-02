@@ -1,6 +1,7 @@
 import type { StatProcent } from '../../api/types';
 import { useGrowOnMount } from '../../hooks/useAnimatii';
 import { Card } from '../ui/Card';
+import { culoareProbabilitate } from '../ui/BaraProbabilitatePiata';
 import { EmptyState } from '../ui/EmptyState';
 
 const ETICHETE: Record<StatProcent['categorie'], string> = {
@@ -34,7 +35,7 @@ export function StatProcente({ statProcente }: { statProcente: StatProcent[] }) 
               </div>
               <div className="relative h-2.5 overflow-hidden rounded-full bg-ink2/10 dark:bg-ink2/15">
                 <div
-                  className={`h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${s.procent >= 50 ? 'bg-primary' : 'bg-draw'}`}
+                  className={`h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${culoareProbabilitate(s.procent / 100).bara}`}
                   style={{ width: montat ? `${s.procent}%` : '0%' }}
                 />
                 {/* markerul la 50% = exact media ligii */}

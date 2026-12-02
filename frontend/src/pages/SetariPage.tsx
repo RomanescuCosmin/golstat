@@ -53,7 +53,7 @@ export function SetariPage() {
                   aria-checked={theme === id}
                   onClick={() => setTheme(id)}
                   className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
-                    theme === id ? 'bg-primary text-white shadow' : 'text-ink2 hover:text-ink'
+                    theme === id ? 'bg-primary text-onprimary shadow' : 'text-ink2 hover:text-ink'
                   }`}
                 >
                   <Icon width={14} height={14} />

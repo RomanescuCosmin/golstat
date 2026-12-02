@@ -1,18 +1,25 @@
 import { useGrowOnMount } from '../../hooks/useAnimatii';
 
 /**
- * Culoarea unei probabilitati de piata pe pagina de meci: >= 70% verde aprins, 50–69% galben,
- * sub 50% rosu. Aceleasi praguri pentru bara si pentru cifra de langa ea.
+ * Culoarea unei probabilitati (bara, cifra, pastila), aceeasi scala in toata aplicatia.
  */
-export function culoareProbabilitate(rata: number): { text: string; bara: string } {
+export function culoareProbabilitate(rata: number): { text: string; bara: string; pastila: string } {
   const procent = Number.isFinite(rata) ? rata * 100 : 0;
-  if (procent >= 70) {
-    return { text: 'text-green-500', bara: 'bg-green-500' };
-  }
+  // Sursa unica a scalei: >=70 verde, 50-69 galben spre portocaliu, sub 50 rosu aprins. Culorile vin direct
+  // din variabilele CSS (valori arbitrare), ca sa nu depinda de o culoare noua din tailwind.config.
+  if (procent >= 70) return { text: 'text-win', bara: 'bg-win', pastila: 'bg-win/15 text-win' };
   if (procent >= 50) {
-    return { text: 'text-yellow-600 dark:text-yellow-500', bara: 'bg-yellow-500' };
+    return {
+      text: 'text-[rgb(var(--gs-mid))]',
+      bara: 'bg-[rgb(var(--gs-mid))]',
+      pastila: 'bg-[rgb(var(--gs-mid)/0.15)] text-[rgb(var(--gs-mid))]',
+    };
   }
-  return { text: 'text-red-500', bara: 'bg-red-500' };
+  return {
+    text: 'text-[rgb(var(--gs-jos))]',
+    bara: 'bg-[rgb(var(--gs-jos))]',
+    pastila: 'bg-[rgb(var(--gs-jos)/0.15)] text-[rgb(var(--gs-jos))]',
+  };
 }
 
 /**
@@ -33,14 +40,14 @@ export function BaraProbabilitatePiata({
   areIstoric?: boolean;
   /**
    * `model` = verde/galben/roșu după prag + marker la 50%, pe pagina de meci.
-   * `sansa` = verde, în lista de piețe, unde bara e singurul indicator vizual al rândului.
+   * `sansa` = fara markerul de 50%, in lista de piete (culoarea urmeaza aceeasi scala).
    */
   varianta?: 'model' | 'sansa';
   className?: string;
 }) {
   const montat = useGrowOnMount();
   const procent = Number.isFinite(rata) ? Math.max(0, Math.min(100, rata * 100)) : 0;
-  const umplere = varianta === 'sansa' ? 'bg-win' : culoareProbabilitate(rata).bara;
+  const umplere = culoareProbabilitate(rata).bara;
   return (
     <div
       className={`relative h-3 flex-1 overflow-hidden rounded-full bg-ink2/10 dark:bg-ink2/15 ${className}`}

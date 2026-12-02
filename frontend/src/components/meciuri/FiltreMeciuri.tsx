@@ -88,7 +88,7 @@ function Toggle({
   children: ReactNode;
   culoareActiv?: 'primary' | 'accent';
 }) {
-  const activClasa = culoareActiv === 'accent' ? 'border-accent bg-accent text-white' : 'border-primary bg-primary text-white';
+  const activClasa = culoareActiv === 'accent' ? 'border-accent bg-accent text-onprimary' : 'border-primary bg-primary text-onprimary';
   return (
     <button
       type="button"

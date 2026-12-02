@@ -112,7 +112,7 @@ export function PrevizualizarePage() {
               />
               <Link
                 to={`/meci/${id}/centru`}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90"
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-onprimary transition hover:opacity-90"
               >
                 Vezi desfășurarea meciului
               </Link>

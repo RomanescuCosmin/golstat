@@ -217,7 +217,7 @@ function CardLive({
       onClick={onOpen}
       tabIndex={clona ? -1 : 0}
       style={{ '--tinta': tinta } as CSSProperties}
-      className="card-live-tinta group relative w-[200px] shrink-0 overflow-hidden rounded-xl border border-line/80 bg-card px-3 pb-2.5 pt-2 text-left transition duration-300 hover:-translate-y-[2px] hover:border-[rgb(var(--tinta)/0.55)] hover:shadow-cardHover"
+      className="card-live-tinta group relative w-[200px] shrink-0 overflow-hidden rounded-xl border border-line/80 bg-card px-3 pb-2.5 pt-2 text-left transition duration-300 hover:border-[rgb(var(--tinta)/0.55)]"
     >
       <div className="mb-1.5 flex items-center gap-1.5">
         <span className="relative flex h-1.5 w-1.5 shrink-0">

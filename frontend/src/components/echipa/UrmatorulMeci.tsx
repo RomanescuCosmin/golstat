@@ -37,7 +37,7 @@ export function UrmatorulMeci({ meci, echipa }: UrmatorulMeciProps) {
   const runda = etapa(meci.runda);
 
   return (
-    <Card className="p-5 transition duration-200 hover:shadow-cardHover">
+    <Card className="p-5 transition duration-200">
       <h2 className="text-sm font-extrabold text-ink">Următorul meci</h2>
 
       <div className="mt-4 flex flex-col items-center gap-0.5 text-center">

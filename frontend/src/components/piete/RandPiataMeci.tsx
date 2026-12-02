@@ -3,7 +3,7 @@ import { numeEchipa } from '../../lib/echipa';
 import { formatCota, formatOra, formatRata } from '../../lib/format';
 import type { RandPiete } from '../../lib/piete';
 import { BadgeNumaratoare } from '../ui/BadgeNumaratoare';
-import { BaraProbabilitatePiata } from '../ui/BaraProbabilitatePiata';
+import { BaraProbabilitatePiata, culoareProbabilitate } from '../ui/BaraProbabilitatePiata';
 import { LigaLogo } from '../ui/LigaLogo';
 import { TeamLogo } from '../ui/TeamLogo';
 
@@ -47,7 +47,7 @@ export function RandPiataMeci({ rand, piata, favorit, onFavorit }: Props) {
   return (
     <Link
       to={`/meci/${meci.fixtureId}`}
-      className="flex flex-col gap-3 rounded-input border border-line bg-card p-3.5 shadow-card transition duration-200 hover:-translate-y-px hover:border-ink2/30 hover:shadow-cardHover dark:shadow-none md:grid md:grid-cols-[3.25rem_1.5rem_minmax(0,1fr)_8.5rem_7rem_3.75rem_3.25rem_2rem] md:items-center md:gap-4 md:p-4"
+      className="flex flex-col gap-3 rounded-input border border-line bg-card p-3.5 shadow-card transition duration-200 hover:border-ink2/30 dark:shadow-none md:grid md:grid-cols-[3.25rem_1.5rem_minmax(0,1fr)_8.5rem_7rem_3.75rem_3.25rem_2rem] md:items-center md:gap-4 md:p-4"
     >
       <div className="flex items-center gap-2 md:contents">
         <span className="shrink-0 text-xs font-semibold tabular-nums text-ink2">
@@ -89,7 +89,9 @@ export function RandPiataMeci({ rand, piata, favorit, onFavorit }: Props) {
         </span>
         <BaraProbabilitatePiata rata={cota.probabilitate} varianta="sansa" />
         <span className="flex shrink-0 flex-col items-end md:w-full">
-          <span className="text-base font-extrabold tabular-nums text-ink">{formatRata(cota.probabilitate)}</span>
+          <span className={`text-base font-extrabold tabular-nums ${culoareProbabilitate(cota.probabilitate).text}`}>
+            {formatRata(cota.probabilitate)}
+          </span>
           {cota.numaratoare && <BadgeNumaratoare numaratoare={cota.numaratoare} />}
         </span>
         <span className="shrink-0 rounded-btn border border-line px-2 py-1 text-center text-xs font-semibold tabular-nums text-ink2 md:w-full">

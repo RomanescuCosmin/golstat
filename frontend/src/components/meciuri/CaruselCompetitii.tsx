@@ -98,7 +98,7 @@ function Pastila({
       data-liga={dataLiga}
       className={`flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold transition ${
         activa
-          ? 'border-primary bg-primary text-white shadow-[0_4px_14px_rgb(var(--gs-primary)/0.3)]'
+          ? 'border-primary bg-primary text-onprimary'
           : 'border-line bg-card text-ink2 hover:border-primary/40 hover:text-ink'
       }`}
     >

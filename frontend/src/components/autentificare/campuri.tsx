@@ -87,7 +87,7 @@ export function ButonTrimite({ children, seTrimite }: { children: ReactNode; seT
       type="submit"
       disabled={seTrimite}
       aria-busy={seTrimite}
-      className="h-11 w-full rounded-input bg-primary text-sm font-semibold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+      className="h-11 w-full rounded-input bg-primary text-sm font-semibold text-onprimary transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
     >
       {seTrimite ? 'Se trimite…' : children}
     </button>

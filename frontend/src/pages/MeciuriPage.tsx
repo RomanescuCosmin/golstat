@@ -78,7 +78,7 @@ export function MeciuriPage() {
   // primul campionat); railul drept e sticky si deruleaza intern,
   // deci nu poate impinge continutul in jos — inaltimea paginii e data strict de continut.
   return (
-    <div className="mx-auto grid max-w-[1640px] grid-cols-1 items-start gap-5 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0">
         <h1 className="sr-only">Meciuri</h1>
         <FiltreMeciuri
@@ -134,7 +134,7 @@ export function MeciuriPage() {
 
       {/* Fiecare sectiune din rail isi plafoneaza lista si deruleaza intern (rotita mouse-ului),
           deci oricat continut ar avea rail-ul nu impinge pagina in jos. */}
-      <aside className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-1">
+      <aside className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">
         <PanouLiveAcum />
         <FavoriteSiCompetitii
           ligaSelectata={filtruLiga}

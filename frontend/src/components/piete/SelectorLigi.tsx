@@ -12,7 +12,7 @@ function Bifa({ activ }: { activ: boolean }) {
     <span
       aria-hidden="true"
       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-black ${
-        activ ? 'border-piata bg-piata text-white' : 'border-line'
+        activ ? 'border-piata bg-piata text-onprimary' : 'border-line'
       }`}
     >
       {activ ? '✓' : ''}

@@ -45,11 +45,11 @@ export function BandaZileProgram({ zile, selectata, onSelect }: BandaZileProgram
         const total = numarMeciuri(zi);
         return (
           <Chip key={zi.data} activ={activ} onClick={() => onSelect(zi.data)}>
-            <span className={`text-xs font-medium ${activ ? 'text-white/85' : zi.data === aziISO ? 'font-semibold text-primary' : ''}`}>
+            <span className={`text-xs font-medium ${activ ? 'text-onprimary/75' : zi.data === aziISO ? 'font-semibold text-primary' : ''}`}>
               {etichetaZi(zi.data, aziISO)}
             </span>
             <span className="text-sm font-semibold">{ziLuna.format(dataDinISO(zi.data)).replace('.', '')}</span>
-            <span className={`text-[11px] ${activ ? 'text-white/75' : 'text-ink2'}`}>
+            <span className={`text-[11px] ${activ ? 'text-onprimary/70' : 'text-ink2'}`}>
               {total} {total === 1 ? 'meci' : 'meciuri'}
             </span>
           </Chip>
@@ -67,7 +67,7 @@ function Chip({ activ, onClick, children }: { activ: boolean; onClick: () => voi
       aria-pressed={activ}
       className={`flex min-w-[84px] flex-col items-center justify-center rounded-lg px-3 py-1.5 leading-tight transition ${
         activ
-          ? 'bg-gradient-to-br from-primary to-[#7C3AED] text-white shadow-[0_4px_14px_rgb(var(--gs-primary)/0.35)]'
+          ? 'bg-primary text-onprimary'
           : 'text-ink2 hover:bg-bg hover:text-ink'
       }`}
     >

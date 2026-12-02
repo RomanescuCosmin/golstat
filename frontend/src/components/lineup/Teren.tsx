@@ -65,7 +65,7 @@ function Jucator({ pozitie }: { pozitie: JucatorPozitionat }) {
           className="h-9 w-9 rounded-full border-2 border-white/70 bg-card object-cover shadow-card"
         />
       ) : (
-        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/60 bg-primary text-xs font-bold text-white shadow-card">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/60 bg-primary text-xs font-bold text-onprimary shadow-card">
           {jucator.numar ?? <IconUser width={16} height={16} className="text-white" />}
         </span>
       )}

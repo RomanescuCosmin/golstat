@@ -90,12 +90,12 @@ export function BandaZile({ selectata, onSelect }: BandaZileProps) {
               aria-pressed={activa}
               className={`flex w-[76px] shrink-0 flex-col items-center rounded-lg px-1 py-1.5 leading-tight transition ${
                 activa
-                  ? 'bg-primary text-white shadow-[0_4px_16px_rgb(var(--gs-primary)/0.45)]'
+                  ? 'bg-primary text-onprimary'
                   : 'text-ink2 hover:bg-bg hover:text-ink'
               }`}
             >
               <span
-                className={`text-xs font-medium ${activa ? 'text-white/85' : eAzi ? 'font-semibold text-primary' : ''}`}
+                className={`text-xs font-medium ${activa ? 'text-onprimary/75' : eAzi ? 'font-semibold text-primary' : ''}`}
               >
                 {eAzi ? 'Astăzi' : etichetaZi(zi)}
               </span>

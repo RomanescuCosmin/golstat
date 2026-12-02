@@ -91,7 +91,7 @@ export function EchipePage() {
         <div className="animate-fade-in grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {date.clasament.map((r) => (
             <Link key={r.teamId} to={`/echipa/${r.teamId}`} className="group block">
-              <Card className="flex items-center gap-3 p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-cardHover">
+              <Card className="flex items-center gap-3 p-4 transition duration-200">
                 <span className="w-6 shrink-0 text-center text-xs font-bold tabular-nums text-ink2">
                   {r.rank != null ? `#${r.rank}` : '—'}
                 </span>

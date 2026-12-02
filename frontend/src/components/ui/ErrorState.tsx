@@ -19,7 +19,7 @@ export function ErrorState({ titlu = 'A apărut o eroare', mesaj, onRetry }: Err
         <button
           type="button"
           onClick={onRetry}
-          className="mt-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary/90"
+          className="mt-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-onprimary transition hover:bg-primary/90"
         >
           Încearcă din nou
         </button>

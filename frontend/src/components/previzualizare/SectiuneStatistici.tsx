@@ -146,14 +146,14 @@ function UltimeleRezultate({ forma }: { forma: FereastraFormaDto | undefined }) 
   if (!forma || forma.meciuri.length === 0) {
     return <p className="text-xs italic text-ink2">Fără meciuri în fereastră.</p>;
   }
-  const culoare = { V: 'bg-green-600', E: 'bg-yellow-500', I: 'bg-red-600' } as const;
+  const culoare = { V: 'bg-win', E: 'bg-draw', I: 'bg-accent' } as const;
   return (
     <div className="flex flex-wrap gap-1.5">
       {[...forma.meciuri].reverse().map((m, i) => (
         <span
           key={`${m.data}-${i}`}
           title={m.data}
-          className={`rounded-md px-2 py-1 text-xs font-bold tabular-nums text-white ${culoare[m.rezultat]}`}
+          className={`rounded-md px-2 py-1 text-xs font-bold tabular-nums text-onprimary ${culoare[m.rezultat]}`}
         >
           {m.golMarcate}-{m.golPrimite}
         </span>
@@ -367,10 +367,9 @@ function PilulaProcent({ rata }: { rata: number | null }) {
   if (rata == null) return <span className="text-sm text-ink2">—</span>;
   return (
     <span
-      className={`inline-block min-w-[4.5rem] rounded-lg px-2 py-1 text-center text-sm font-bold tabular-nums text-white ${
-        culoareProbabilitate(rata).bara
+      className={`inline-block min-w-[4.5rem] rounded-lg px-2 py-1 text-center text-sm font-bold tabular-nums ${
+        culoareProbabilitate(rata).pastila
       }`}
-      style={{ opacity: 0.45 + 0.55 * rata }}
     >
       {formatRata(rata)}
     </span>
@@ -618,7 +617,7 @@ export function SectiuneStatistici({
         : []),
     ];
     return (
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <PanouEchipa echipa={gazde} adversar={oaspeti} acasa forma={formaGazde} grupuri={grupuri(true)}
           unitate={unitate} />
         <PanouEchipa echipa={oaspeti} adversar={gazde} acasa={false} forma={formaOaspeti} grupuri={grupuri(false)}
@@ -650,7 +649,7 @@ export function SectiuneStatistici({
               ['CORNERE_GAZDE_PESTE', 'CORNERE_OASPETI_PESTE'])}
             <TotalMeci titlu="Cornere în meci" piata={s.cornere} unitate="cornere" echipe={echipe} cod="CORNERE_PESTE"
               totalReal={r?.totalCornere} />
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2">
               <TotalMeci titlu="Cornere în repriza 1" piata={s.cornereReprize?.repriza1} unitate="cornere"
                 cod="CORNERE_REPRIZA1_PESTE" codSub="CORNERE_REPRIZA1_SUB"
                 echipe={echipe} totalReal={suma(real?.cornereRepriza1Gazde, real?.cornereRepriza1Oaspeti)}
@@ -674,7 +673,7 @@ export function SectiuneStatistici({
         );
       case 'altele':
         return (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             <Egaluri s={s} echipe={echipe} />
             <TotalMeci titlu="Faulturi" piata={s.faulturi} unitate="faulturi" echipe={echipe} cod="FAULTURI_PESTE"
               totalReal={r?.totalFaulturi} />

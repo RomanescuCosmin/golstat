@@ -102,7 +102,7 @@ export function JucatoriPage() {
       />
 
       {loading && (
-        <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 [&>*]:min-w-0 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 [&>*]:min-w-0 md:grid-cols-2">
           <SkeletonCard randuri={6} />
           <SkeletonCard randuri={6} />
         </div>
@@ -119,7 +119,7 @@ export function JucatoriPage() {
       )}
 
       {!loading && !eroare && date && (
-        <div className="animate-fade-in grid grid-cols-1 items-start gap-4 sm:gap-5 [&>*]:min-w-0 lg:grid-cols-2">
+        <div className="animate-fade-in grid grid-cols-1 items-start gap-4 sm:gap-5 [&>*]:min-w-0 md:grid-cols-2">
           <CardTopJucatori titlu="Golgheteri" jucatori={date.golgheteri} />
           <CardTopJucatori titlu="Pase decisive" jucatori={date.pasatori} />
         </div>
