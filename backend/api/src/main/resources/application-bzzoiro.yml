@@ -34,6 +34,15 @@ golstat:
       43: 91     # National League (Anglia, liga 5; fara statistici pe reprize)
       62: 89     # Ligue 2 (Franta)
       141: 38    # Segunda Division (Spania, LaLiga 2)
+      113: 26    # Allsvenskan (Suedia, an calendaristic)
+      114: 106   # Superettan (Suedia, liga 2, an calendaristic)
+      244: 55    # Veikkausliiga (Finlanda, an calendaristic)
+      197: 24    # Super League Grecia
+      45: 39     # FA Cup
+      48: 40     # EFL Cup (Carabao Cup)
+      143: 41    # Copa del Rey
+      137: 42    # Coppa Italia
+      81: 43     # DFB Pokal
   # LIVE fara Redis: memoria aplicatiei ajunge pe o singura instanta. Doar cand exista meciuri in fereastra
   # [kickoff - 15 min, kickoff + 140 min]: 1 request la 15 s pentru TOATE meciurile live (status=inprogress),
   # statistici live la 5 min per meci, iar la fluierul final statistici + reprize + incidente + formatii.

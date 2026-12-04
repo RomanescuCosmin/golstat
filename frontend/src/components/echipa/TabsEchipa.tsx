@@ -1,27 +1,15 @@
-const TABURI = ['Prezentare', 'Rezultate', 'Meciuri', 'Statistici', 'Jucători', 'Transferuri'] as const;
+import { Taburi, type Tab } from '../ui/Taburi';
 
-/** Tab-urile paginii echipei; doar "Prezentare" e activ, restul "În curând". */
-export function TabsEchipa() {
-  return (
-    <div className="flex gap-6 overflow-x-auto border-b border-line [scrollbar-width:none] sm:gap-8" role="tablist">
-      {TABURI.map((tab, i) => {
-        const activ = i === 0;
-        return (
-          <span
-            key={tab}
-            role="tab"
-            aria-selected={activ}
-            title={activ ? undefined : 'În curând'}
-            className={`flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 text-sm transition duration-200 ${
-              activ
-                ? 'border-primary font-semibold text-primary'
-                : 'cursor-not-allowed border-transparent text-ink2/60'
-            }`}
-          >
-            {tab}
-          </span>
-        );
-      })}
-    </div>
-  );
+export type TabEchipa = 'prezentare' | 'rezultate' | 'meciuri' | 'jucatori';
+
+const TABURI: Tab[] = [
+  { id: 'prezentare', eticheta: 'Prezentare' },
+  { id: 'rezultate', eticheta: 'Rezultate' },
+  { id: 'meciuri', eticheta: 'Meciuri viitoare' },
+  { id: 'jucatori', eticheta: 'Jucători' },
+];
+
+/** Tab-urile paginii echipei. */
+export function TabsEchipa({ activ, onSchimba }: { activ: TabEchipa; onSchimba: (tab: TabEchipa) => void }) {
+  return <Taburi taburi={TABURI} activ={activ} onSchimba={(id) => onSchimba(id as TabEchipa)} />;
 }

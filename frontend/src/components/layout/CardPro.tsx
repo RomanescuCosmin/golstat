@@ -25,7 +25,7 @@ export function CardPro({ compact = false }: { compact?: boolean }) {
       )}
       <Link
         to="/profil"
-        className="mt-4 flex w-full items-center justify-between rounded-btn bg-gradient-to-r from-primary to-[#7C3AED] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_6px_20px_rgb(var(--gs-primary)/0.35)] transition hover:opacity-90"
+        className="mt-4 flex w-full items-center justify-between rounded-btn bg-primary px-4 py-2.5 text-sm font-semibold text-onprimary transition hover:opacity-90"
       >
         Upgrade acum
         <IconChevronRight width={16} height={16} />

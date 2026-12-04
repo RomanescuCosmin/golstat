@@ -28,11 +28,11 @@ function randeaza(ruta: string) {
 }
 
 describe('HeaderAplicatie', () => {
-  test('logo-ul golstat (minge + text) duce acasa, si pe mobil si pe desktop', async () => {
+  test('logo-ul golstat (minge + text) duce acasa', async () => {
     const user = userEvent.setup();
     randeaza('/piete');
     const logouri = screen.getAllByRole('link', { name: 'golstat — acasă' });
-    expect(logouri).toHaveLength(2);
+    expect(logouri).toHaveLength(1);
     for (const logo of logouri) expect(logo).toHaveAttribute('href', '/');
 
     await user.click(logouri[0]!);

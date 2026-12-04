@@ -24,19 +24,31 @@ function EchipaNoastra({ eticheta }: { eticheta: string }) {
 }
 
 /** Lista rezultatelor recente: competiție + etapă, gazde – scor – oaspeți, badge V/E/I; rând → centrul meciului. */
-export function RezultateRecente({ rezultate }: { rezultate: MeciForma[] }) {
+export function RezultateRecente({
+  rezultate,
+  titlu = 'Rezultate recente',
+  onVeziToate,
+  complet = false,
+}: {
+  rezultate: MeciForma[];
+  titlu?: string;
+  /** Butonul „Vezi toate rezultatele" apare doar cu această acțiune. */
+  onVeziToate?: () => void;
+  /** Lista întreagă, fără înălțime maximă (tabul „Rezultate"). */
+  complet?: boolean;
+}) {
   const navigate = useNavigate();
 
   return (
     <Card>
       <div className="border-b border-line px-5 py-4">
-        <h2 className="text-sm font-extrabold text-ink">Rezultate recente</h2>
+        <h2 className="text-sm font-extrabold text-ink">{titlu}</h2>
       </div>
       {rezultate.length === 0 ? (
         <EmptyState titlu="Fără rezultate" mesaj="Nu există meciuri recente pentru această echipă." />
       ) : (
         <>
-          <div className="max-h-[26rem] divide-y divide-line overflow-y-auto">
+          <div className={complet ? 'divide-y divide-line' : 'max-h-[26rem] divide-y divide-line overflow-y-auto'}>
             {rezultate.map((m) => {
               const golAcasa = m.acasa ? m.golMarcate : m.golPrimite;
               const golDeplasare = m.acasa ? m.golPrimite : m.golMarcate;
@@ -87,16 +99,16 @@ export function RezultateRecente({ rezultate }: { rezultate: MeciForma[] }) {
               );
             })}
           </div>
-          <div className="border-t border-line">
+          {onVeziToate && <div className="border-t border-line">
             <button
               type="button"
-              title="În curând"
+              onClick={onVeziToate}
               className="flex w-full items-center justify-center gap-1 rounded-b-card px-5 py-3 text-sm font-semibold text-primary transition duration-200 hover:bg-bg"
             >
               Vezi toate rezultatele
               <IconChevronRight width={16} height={16} />
             </button>
-          </div>
+          </div>}
         </>
       )}
     </Card>

@@ -39,6 +39,20 @@ class NegativeBinomialTest {
         assertEquals(0.254699, NegativeBinomial.probabilityOver(23.5, 30, 27.5), 1e-5);
     }
 
+    // Cornere: total meci m = 10, r = 43; echipa m = 5, r = 9 (valori verificate independent cu C(k+r−1, k)·p^r·(1−p)^k)
+    @Test
+    void knownValues_corners() {
+        assertEquals(0.112649598, NegativeBinomial.pmf(10, 43, 10), 1e-8);
+        assertEquals(0.751356230, NegativeBinomial.probabilityOver(10, 43, 7.5), 1e-8);
+        assertEquals(0.529153625, NegativeBinomial.probabilityOver(10, 43, 9.5), 1e-8);
+        assertEquals(0.672406612, NegativeBinomial.probabilityOver(5, 9, 3.5), 1e-8);
+    }
+
+    @Test
+    void largeDispersion_approachesPoisson() {
+        assertEquals(Poisson.probabilityOver(10, 9.5), NegativeBinomial.probabilityOver(10, 1e7, 9.5), 1e-5);
+    }
+
     @Test
     void overDispersion_heavierTailsThanPoisson() {
         // La aceeasi medie, NB muta masa in cozi: sub Poisson la centru, peste la coada inalta

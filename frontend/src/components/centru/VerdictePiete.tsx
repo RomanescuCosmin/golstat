@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ApiError, getPrevizualizare } from '../../api/client';
 import type { PrevizualizareMeciDto } from '../../api/types';
+import { citesteFiltruCompetitie, citesteFiltruLocatie } from '../../lib/filtruCompetitie';
 import { SectiuneStatistici } from '../previzualizare/SectiuneStatistici';
 import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
@@ -13,17 +14,22 @@ import { Spinner } from '../ui/Spinner';
  * Refolosește `SectiuneStatistici` din previzualizare în loc să dubleze logica: acolo badge-urile
  * de rezultat există deja pentru toate piețele și — important — deosebesc „fără date" (furnizorul
  * n-are statistica) de „ratat", ceea ce altfel s-ar citi greșit ca verdict negativ.
+ *
+ * Folosește filtrele reținute ale utilizatorului (competiție, locație), ca cifrele să fie aceleași ca pe
+ * pagina de meci și pe /piete.
  */
 export function VerdictePiete({ fixtureId }: { fixtureId: number }) {
   const [date, setDate] = useState<PrevizualizareMeciDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [eroare, setEroare] = useState<ApiError | null>(null);
+  const [competitie] = useState(citesteFiltruCompetitie);
+  const [locatie] = useState(citesteFiltruLocatie);
 
   useEffect(() => {
     let anulat = false;
     setLoading(true);
     setEroare(null);
-    getPrevizualizare(fixtureId)
+    getPrevizualizare(fixtureId, competitie, locatie)
       .then((rezultat) => {
         if (!anulat) setDate(rezultat);
       })
@@ -39,7 +45,7 @@ export function VerdictePiete({ fixtureId }: { fixtureId: number }) {
     return () => {
       anulat = true;
     };
-  }, [fixtureId]);
+  }, [fixtureId, competitie, locatie]);
 
   if (loading) {
     return (
@@ -68,6 +74,9 @@ export function VerdictePiete({ fixtureId }: { fixtureId: number }) {
       gazde={date.predictie.echipaGazde}
       oaspeti={date.predictie.echipaOaspeti}
       piataInitiala="goluri"
+      competitie={competitie}
+      locatie={locatie}
+      numaratoare={date.numaratoare}
     />
   );
 }

@@ -109,7 +109,7 @@ describe('MatchCenterPage', () => {
     randeaza();
 
     expect(await screen.findByText('Verdict pe piețe')).toBeInTheDocument();
-    expect(mockGetPrevizualizare).toHaveBeenCalledWith(2001);
+    expect(mockGetPrevizualizare).toHaveBeenCalledWith(2001, 'toate', 'separat');
     // textul badge-ului e impartit in noduri („✓" + eticheta), deci potrivim pe textContent
     const badges = await screen.findAllByText((_, el) => /^[✓✗]\s/.test(el?.textContent?.trim() ?? ''));
     expect(badges.length).toBeGreaterThan(0);

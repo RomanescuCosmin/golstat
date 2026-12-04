@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import ro.golstat.api.entity.Fixture;
 import ro.golstat.api.stats.GoalAverage;
+import ro.golstat.api.stats.GoluriPauzaAgregat;
 import ro.golstat.api.stats.GoluriEchipaRow;
 import ro.golstat.api.stats.LeagueSeason;
 
@@ -45,6 +46,39 @@ public interface FixtureRepository extends JpaRepository<Fixture, Long> {
                                             @Param("terminal") Collection<String> terminal,
                                             @Param("before") OffsetDateTime before,
                                             Pageable pageable);
+
+    /** Ca {@link #findRecentForTeamInLeague}, doar din sezonul dat — „competitia si sezonul meciului“. */
+    @Query("""
+            select f from Fixture f
+            where (f.homeTeamId = :teamId or f.awayTeamId = :teamId)
+              and f.leagueId = :leagueId
+              and f.seasonYear = :season
+              and f.statusShort in :terminal
+              and f.kickoff < :before
+            order by f.kickoff desc
+            """)
+    List<Fixture> findRecentForTeamInLeagueSeason(@Param("teamId") long teamId,
+                                                  @Param("leagueId") long leagueId,
+                                                  @Param("season") int season,
+                                                  @Param("terminal") Collection<String> terminal,
+                                                  @Param("before") OffsetDateTime before,
+                                                  Pageable pageable);
+
+    /**
+     * Meciurile TERMINALE ale mai multor ligi/sezoane, intr-un singur query (perechile exacte liga+sezon
+     * se filtreaza in Java). Pentru rata pietei in liga, la amestecul cu numaratoarea.
+     */
+    @Query("""
+            select f from Fixture f
+            where f.leagueId in :leagueIds
+              and f.seasonYear in :seasons
+              and f.statusShort in :terminal
+              and f.kickoff < :before
+            """)
+    List<Fixture> findTerminalInLeagueSeasons(@Param("leagueIds") Collection<Long> leagueIds,
+                                              @Param("seasons") Collection<Integer> seasons,
+                                              @Param("terminal") Collection<String> terminal,
+                                              @Param("before") OffsetDateTime before);
 
     /**
      * Ca {@link #findRecentForTeam}, dar pentru MULTE echipe intr-un singur query — istoricul comun
@@ -259,4 +293,25 @@ public interface FixtureRepository extends JpaRepository<Fixture, Long> {
                                   @Param("ns") String ns,
                                   @Param("now") OffsetDateTime now,
                                   Pageable pageable);
+
+    /**
+     * Golurile la pauza / la final pe o liga/sezon, din meciurile TERMINALE dinainte de {@code before} care au
+     * scorul la pauza cunoscut (cele fara pauza nu se numara ca 0-0). Baza ponderii golurilor din repriza 1.
+     */
+    @Query("""
+            select sum(f.scoreHtHome + f.scoreHtAway) as goluriPauza,
+                   sum(coalesce(f.scoreFtHome, f.goalsHome) + coalesce(f.scoreFtAway, f.goalsAway)) as goluriFinal,
+                   count(f) as meciuri
+            from Fixture f
+            where f.leagueId = :leagueId
+              and f.seasonYear = :season
+              and f.statusShort in :terminal
+              and f.kickoff < :before
+              and f.scoreHtHome is not null
+              and f.scoreHtAway is not null
+            """)
+    GoluriPauzaAgregat goluriPauza(@Param("leagueId") long leagueId,
+                                   @Param("season") int season,
+                                   @Param("terminal") Collection<String> terminal,
+                                   @Param("before") OffsetDateTime before);
 }

@@ -44,7 +44,7 @@ export function ContUtilizator({ cuNume = false }: { cuNume?: boolean }) {
       <button
         type="button"
         onClick={() => deschideModal('autentificare')}
-        className="flex h-9 items-center gap-2 rounded-full bg-primary px-3 text-sm font-semibold text-white transition hover:bg-primary/90 sm:px-4"
+        className="flex h-9 items-center gap-2 rounded-full bg-primary px-3 text-sm font-semibold text-onprimary transition hover:bg-primary/90 sm:px-4"
       >
         <IconUser width={16} height={16} />
         <span className={cuNume ? '' : 'sr-only sm:not-sr-only'}>Autentificare</span>
@@ -80,11 +80,11 @@ export function ContUtilizator({ cuNume = false }: { cuNume?: boolean }) {
         aria-label={`Contul tău: ${utilizator.nume}`}
         className="flex items-center gap-2 rounded-full transition hover:opacity-90"
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-[#7C3AED] text-sm font-bold text-white ring-2 ring-primary/20">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-onprimary ring-2 ring-primary/20">
           {initiala}
         </span>
         {cuNume && (
-          <span className="hidden max-w-[10rem] truncate text-sm font-semibold text-ink xl:block">{utilizator.nume}</span>
+          <span className="hidden max-w-[10rem] truncate text-sm font-semibold text-ink">{utilizator.nume}</span>
         )}
       </button>
       {deschis && (

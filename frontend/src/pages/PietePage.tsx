@@ -49,6 +49,27 @@ function useAcum(activ: boolean): number {
   return acum;
 }
 
+/** Ziua curentă; se reverifică la revenirea în tab și la minut, ca un tab lăsat deschis să prindă schimbarea zilei. */
+function useAzi(): string {
+  const [azi, setAzi] = useState(() => dataIso());
+  useEffect(() => {
+    const verifica = () => setAzi(dataIso());
+    const t = setInterval(verifica, 60_000);
+    document.addEventListener('visibilitychange', verifica);
+    window.addEventListener('focus', verifica);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', verifica);
+      window.removeEventListener('focus', verifica);
+    };
+  }, []);
+  return azi;
+}
+
+function perioadaImplicita(): Perioada {
+  return { de: dataIso(), pana: dataIso(2) };
+}
+
 /** Perioada maximă acceptată de server (zile). */
 const MAX_ZILE = 14;
 
@@ -66,7 +87,13 @@ export function PietePage() {
   const [incercare, setIncercare] = useState(0);
   const [competitie, setCompetitie] = useState<FiltruCompetitie>(citesteFiltruCompetitie);
   const [locatie, setLocatie] = useState<FiltruLocatie>(citesteFiltruLocatie);
-  const [perioada, setPerioada] = useStareSesiune<Perioada>('piete.perioada', () => ({ de: dataIso(), pana: dataIso(2) }));
+  const [perioada, setPerioada] = useStareSesiune<Perioada>('piete.perioada', perioadaImplicita);
+  const azi = useAzi();
+  // perioada începută în trecut ține zile deja jucate (piețele arată doar meciuri neîncepute) → lista
+  // se golește; o mutăm pe azi + 2 zile, inclusiv când ziua se schimbă cu tab-ul deschis
+  useEffect(() => {
+    if (perioada.de < azi) setPerioada(perioadaImplicita());
+  }, [perioada, azi, setPerioada]);
 
   const [grup, setGrup] = useStareSesiune('piete.grup', 'goluri');
   const [cod, setCod] = useStareSesiune<CodPiata>('piete.cod', 'GOLURI_PESTE');
@@ -203,7 +230,20 @@ export function PietePage() {
         </Card>
       )}
 
-      {!loading && !eroare && total === 0 && (
+      {!loading && !eroare && total === 0 && zileFereastra.length === 0 && (
+        <Card>
+          <EmptyState
+            titlu={ore != null ? `Niciun meci în următoarele ${ore} ore` : 'Niciun meci în perioada aleasă'}
+            mesaj={
+              ore != null
+                ? 'Nu începe niciun meci în acest interval. Alege un interval mai lung sau „Oricând".'
+                : 'Nu sunt meciuri programate în zilele alese. Alege altă perioadă din calendar.'
+            }
+          />
+        </Card>
+      )}
+
+      {!loading && !eroare && total === 0 && zileFereastra.length > 0 && (
         <Card>
           <EmptyState
             titlu="Niciun meci peste prag"

@@ -5,6 +5,7 @@ import ro.golstat.api.entity.Fixture;
 import ro.golstat.api.entity.FixtureTeamHalfStats;
 import ro.golstat.api.entity.FixtureTeamStats;
 import ro.golstat.api.entity.Standing;
+import ro.golstat.api.numaratoare.IncarcareNumaratoare;
 import ro.golstat.api.preview.StatisticiAvansateBuilder;
 import ro.golstat.api.repository.FixtureRepository;
 import ro.golstat.api.repository.FixtureTeamHalfStatsRepository;
@@ -20,6 +21,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -68,7 +70,7 @@ public class FerestreBatchService {
         return ferestre(meciuri, fereastra, istoricFetch, false);
     }
 
-    /** {@code doarCompetitia} = istoricul fiecarei echipe doar din competitia meciului evaluat. */
+    /** {@code doarCompetitia} = istoricul fiecarei echipe doar din competitia SI sezonul meciului evaluat. */
     public Map<Long, FerestreMeci> ferestre(List<Fixture> meciuri, int fereastra, int istoricFetch,
                                             boolean doarCompetitia) {
         return ferestre(meciuri, fereastra, istoricFetch, doarCompetitia, false);
@@ -102,17 +104,21 @@ public class FerestreBatchService {
 
         Map<Long, FerestreMeci> out = new HashMap<>();
         for (Fixture f : valide) {
-            Long liga = doarCompetitia ? f.getLeagueId() : null;
-            IstoricEchipa gazde = istoricEchipa(f.getHomeTeamId(), f.getKickoff(), liga,
+            Fixture filtru = doarCompetitia ? f : null;
+            IstoricEchipa gazde = istoricEchipa(f.getHomeTeamId(), f.getKickoff(), filtru,
                     istoricPerEchipa, statsPerMeci, reprizePerMeci, ranguri, istoricFetch);
-            IstoricEchipa oaspeti = istoricEchipa(f.getAwayTeamId(), f.getKickoff(), liga,
+            IstoricEchipa oaspeti = istoricEchipa(f.getAwayTeamId(), f.getKickoff(), filtru,
                     istoricPerEchipa, statsPerMeci, reprizePerMeci, ranguri, istoricFetch);
             out.put(f.getId(), new FerestreMeci(
                     StatisticiAvansateBuilder.ferestre(gazde.mostre(), gazde.counturi(),
                             faraLocatie ? null : MatchLocation.HOME, fereastra),
                     StatisticiAvansateBuilder.ferestre(oaspeti.mostre(), oaspeti.counturi(),
                             faraLocatie ? null : MatchLocation.AWAY, fereastra),
-                    gazde.mostre(), oaspeti.mostre()));
+                    gazde.mostre(), oaspeti.mostre(),
+                    IncarcareNumaratoare.dinIstoric(istoricPerEchipa.getOrDefault(f.getHomeTeamId(), List.of()), f,
+                            statsPerMeci, reprizePerMeci),
+                    IncarcareNumaratoare.dinIstoric(istoricPerEchipa.getOrDefault(f.getAwayTeamId(), List.of()), f,
+                            statsPerMeci, reprizePerMeci)));
         }
         return out;
     }
@@ -121,14 +127,15 @@ public class FerestreBatchService {
     private record IstoricEchipa(List<MatchSample> mostre, IstoricCounturi counturi) {
     }
 
-    private IstoricEchipa istoricEchipa(long teamId, OffsetDateTime kickoff, Long liga,
+    private IstoricEchipa istoricEchipa(long teamId, OffsetDateTime kickoff, Fixture competitia,
                                         Map<Long, List<Fixture>> istoricPerEchipa,
                                         Map<Long, Map<Long, FixtureTeamStats>> statsPerMeci,
                                         Map<Long, Map<String, FixtureTeamHalfStats>> reprizePerMeci,
                                         Map<String, Integer> ranguri, int istoricFetch) {
         List<Fixture> aleEchipei = istoricPerEchipa.getOrDefault(teamId, List.of()).stream()
                 .filter(f -> f.getKickoff() != null && f.getKickoff().isBefore(kickoff))
-                .filter(f -> liga == null || liga.equals(f.getLeagueId()))
+                .filter(f -> competitia == null || (Objects.equals(competitia.getLeagueId(), f.getLeagueId())
+                        && Objects.equals(competitia.getSeasonYear(), f.getSeasonYear())))
                 .limit(istoricFetch)
                 .toList();
         List<MatchSample> mostre = aleEchipei.stream()

@@ -21,6 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -79,5 +82,18 @@ class MatchHistoryServiceTest {
         List<MatchSample> history = service.lastMatches(1, OffsetDateTime.now(), 7);
 
         assertNull(history.get(0).opponentRank());
+    }
+
+    @Test
+    void competitiaSiSezonul_cereDoarLigaSiSezonulMeciului() {
+        OffsetDateTime inainte = OffsetDateTime.parse("2024-09-01T00:00:00Z");
+        when(fixtures.findRecentForTeamInLeagueSeason(eq(1L), eq(1L), eq(2024), any(), eq(inainte), any()))
+                .thenReturn(List.of(fixture(1, 2, 2, 1)));
+
+        List<MatchSample> history = service.lastMatches(1, inainte, 40, 1L, 2024);
+
+        assertEquals(1, history.size());
+        verify(fixtures, never()).findRecentForTeamInLeague(anyLong(), anyLong(), any(), any(), any());
+        verify(fixtures, never()).findRecentForTeam(anyLong(), any(), any(), any());
     }
 }

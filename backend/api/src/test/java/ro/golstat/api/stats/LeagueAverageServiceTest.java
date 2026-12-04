@@ -6,6 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ro.golstat.api.repository.FixtureRepository;
+import ro.golstat.stats.goals.HalfMarkets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,6 +51,40 @@ class LeagueAverageServiceTest {
         LeagueAverages a = service.averages(1L, 2026);
         assertEquals(LeagueAverageService.DEFAULT_GAZDE, a.mediaLigaGazde(), EPS);
         assertEquals(LeagueAverageService.DEFAULT_OASPETI, a.mediaLigaOaspeti(), EPS);
+    }
+
+    @Test
+    void pondereaR1_dinMeciurileCuPauza_trasaSpreGlobal() {
+        when(fixtures.avgGoals(anyLong(), anyInt(), any(), any())).thenReturn(avg(1.5, 1.2));
+        when(fixtures.goluriPauza(anyLong(), anyInt(), any(), any())).thenReturn(pauza(45L, 100L, 50L));
+        // (50·0.45 + 50·0.4387) / 100
+        assertEquals((0.45 + HalfMarkets.PONDERE_R1_GLOBALA) / 2, service.averages(39L, 2025).pondereRepriza1(), EPS);
+    }
+
+    @Test
+    void pondereaR1_faraMeciuriCuPauza_esteGlobala() {
+        when(fixtures.avgGoals(anyLong(), anyInt(), any(), any())).thenReturn(avg(1.5, 1.2));
+        when(fixtures.goluriPauza(anyLong(), anyInt(), any(), any())).thenReturn(pauza(null, null, 0L));
+        assertEquals(HalfMarkets.PONDERE_R1_GLOBALA, service.averages(39L, 2025).pondereRepriza1(), EPS);
+    }
+
+    private static GoluriPauzaAgregat pauza(Long pauza, Long fin, Long meciuri) {
+        return new GoluriPauzaAgregat() {
+            @Override
+            public Long getGoluriPauza() {
+                return pauza;
+            }
+
+            @Override
+            public Long getGoluriFinal() {
+                return fin;
+            }
+
+            @Override
+            public Long getMeciuri() {
+                return meciuri;
+            }
+        };
     }
 
     @Test

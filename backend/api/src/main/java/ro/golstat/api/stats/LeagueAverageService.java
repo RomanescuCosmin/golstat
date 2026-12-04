@@ -3,6 +3,7 @@ package ro.golstat.api.stats;
 import org.springframework.stereotype.Service;
 import ro.golstat.api.repository.FixtureRepository;
 import ro.golstat.common.GolstatConstants;
+import ro.golstat.stats.goals.HalfMarkets;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -44,7 +45,15 @@ public class LeagueAverageService {
         GoalAverage agg = fixtures.avgGoals(leagueId, season, TERMINAL, before);
         double gazde = value(agg != null ? agg.getAvgGazde() : null, DEFAULT_GAZDE);
         double oaspeti = value(agg != null ? agg.getAvgOaspeti() : null, DEFAULT_OASPETI);
-        return new LeagueAverages(gazde, oaspeti);
+        return new LeagueAverages(gazde, oaspeti, pondereRepriza1(leagueId, season, before));
+    }
+
+    private double pondereRepriza1(long leagueId, int season, OffsetDateTime before) {
+        GoluriPauzaAgregat p = fixtures.goluriPauza(leagueId, season, TERMINAL, before);
+        if (p == null || p.getMeciuri() == null || p.getGoluriPauza() == null || p.getGoluriFinal() == null) {
+            return HalfMarkets.PONDERE_R1_GLOBALA;
+        }
+        return HalfMarkets.pondereRepriza1(p.getGoluriPauza(), p.getGoluriFinal(), p.getMeciuri());
     }
 
     private static double value(Double v, double fallback) {

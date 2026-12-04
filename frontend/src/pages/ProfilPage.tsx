@@ -20,12 +20,12 @@ const SCURTATURI = [
 export function ProfilPage() {
   return (
     <PageLayout>
-      <h1 className="sr-only lg:not-sr-only lg:mb-5 lg:text-2xl lg:font-extrabold lg:text-ink">Profil</h1>
+      <h1 className="sr-only">Profil</h1>
 
       <div className="mx-auto grid max-w-5xl items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="space-y-4">
           <Card className="flex flex-col items-center px-5 py-6 text-center">
-            <span className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-primary to-[#7C3AED] text-3xl font-extrabold text-white ring-4 ring-primary/20">
+            <span className="flex h-20 w-20 items-center justify-center rounded-full bg-primary text-3xl font-extrabold text-onprimary ring-4 ring-primary/20">
               A
             </span>
             <p className="mt-3 text-lg font-extrabold text-ink">Alex Pop</p>
@@ -77,7 +77,7 @@ export function ProfilPage() {
             type="button"
             disabled
             title="În curând"
-            className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-btn bg-gradient-to-r from-primary to-[#7C3AED] text-sm font-bold text-white opacity-80"
+            className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-btn bg-primary text-sm font-bold text-onprimary opacity-80"
           >
             Upgrade — în curând
           </button>

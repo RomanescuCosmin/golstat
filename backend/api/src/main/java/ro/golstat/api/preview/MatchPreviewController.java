@@ -15,14 +15,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class MatchPreviewController {
 
     private final MatchPreviewService preview;
+    private final StatisticiJucatoriService jucatori;
 
-    public MatchPreviewController(MatchPreviewService preview) {
+    public MatchPreviewController(MatchPreviewService preview, StatisticiJucatoriService jucatori) {
         this.preview = preview;
+        this.jucatori = jucatori;
     }
 
     /**
      * Previzualizarea unui meci anume; 404 daca nu exista sau nu e viitor. {@code competitie=curenta} =
-     * ferestrele de forma doar din competitia meciului; implicit {@code toate}. {@code locatie=toate} =
+     * ferestrele de forma doar din competitia si sezonul meciului; implicit {@code toate}. {@code locatie=toate} =
      * ultimele meciuri ale echipelor indiferent de teren; implicit {@code separat} (acasa / deplasare).
      */
     @GetMapping("/{fixtureId}/previzualizare")
@@ -30,6 +32,18 @@ public class MatchPreviewController {
                                                 @RequestParam(defaultValue = "toate") String competitie,
                                                 @RequestParam(defaultValue = "separat") String locatie) {
         return preview.previzualizare(fixtureId, "curenta".equalsIgnoreCase(competitie),
+                "toate".equalsIgnoreCase(locatie));
+    }
+
+    /**
+     * Suturile pe poarta si faulturile jucatorilor ambelor echipe (ultimele meciuri jucate de fiecare),
+     * cu aceleasi filtre ca previzualizarea: {@code competitie=curenta}, {@code locatie=toate}.
+     */
+    @GetMapping("/{fixtureId}/jucatori")
+    public StatisticiJucatoriDto jucatori(@PathVariable @Min(1) long fixtureId,
+                                          @RequestParam(defaultValue = "toate") String competitie,
+                                          @RequestParam(defaultValue = "separat") String locatie) {
+        return jucatori.pentruMeci(fixtureId, "curenta".equalsIgnoreCase(competitie),
                 "toate".equalsIgnoreCase(locatie));
     }
 }

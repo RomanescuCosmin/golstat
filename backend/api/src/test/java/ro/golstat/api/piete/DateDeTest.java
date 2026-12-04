@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -78,6 +79,32 @@ final class DateDeTest {
             org.springframework.data.domain.Pageable pageable = i.getArgument(3);
             return istoric(teamId, terminal, before).stream()
                     .limit(pageable.getPageSize())
+                    .toList();
+        });
+
+        when(fixtures.findRecentForTeamInLeagueSeason(anyLong(), anyLong(), anyInt(), any(), any(), any()))
+                .thenAnswer(i -> {
+                    apeluri.incrementAndGet();
+                    long teamId = i.getArgument(0);
+                    long leagueId = i.getArgument(1);
+                    int season = i.getArgument(2);
+                    org.springframework.data.domain.Pageable pageable = i.getArgument(5);
+                    return istoric(teamId, i.getArgument(3), i.getArgument(4)).stream()
+                            .filter(f -> leagueId == nz(f.getLeagueId()) && season == nz(f.getSeasonYear()))
+                            .limit(pageable.getPageSize())
+                            .toList();
+                });
+
+        when(fixtures.findTerminalInLeagueSeasons(any(), any(), any(), any())).thenAnswer(i -> {
+            apeluri.incrementAndGet();
+            Collection<Long> ligi = i.getArgument(0);
+            Collection<Integer> sezoane = i.getArgument(1);
+            Collection<String> terminal = i.getArgument(2);
+            OffsetDateTime before = i.getArgument(3);
+            return meciuri.stream()
+                    .filter(f -> f.getStatusShort() != null && terminal.contains(f.getStatusShort()))
+                    .filter(f -> f.getKickoff() != null && f.getKickoff().isBefore(before))
+                    .filter(f -> ligi.contains(f.getLeagueId()) && sezoane.contains(f.getSeasonYear()))
                     .toList();
         });
 

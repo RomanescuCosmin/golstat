@@ -1,5 +1,6 @@
 package ro.golstat.api.piete;
 
+import ro.golstat.api.numaratoare.NumaratoareDto;
 import ro.golstat.api.prediction.PredictieMeciDto.EchipaDto;
 
 import java.time.LocalDate;
@@ -34,15 +35,21 @@ public record PieteZileDto(List<ZiDto> zile) {
      * O piata a unui meci. {@code probabilitate} e fractie 0..1 (aceeasi conventie ca
      * {@code StatisticiAvansateDto.LinieDto}), {@code cota} = 1/p, {@code linie} e {@code null} la
      * pietele binare. {@code esantion} = cate meciuri stau in spate; pietele cu esantion 0 nu se
-     * trimit deloc.
+     * trimit deloc. {@code numaratoare} = numaratoarea reala din liga si sezonul meciului ({@code null} la
+     * pietele fara regula de numarare).
      */
     public record CotaPiataDto(
             CodPiata piata,
             Double linie,
             double probabilitate,
             double cota,
-            int esantion
+            int esantion,
+            NumaratoareDto numaratoare
     ) {
+
+        public CotaPiataDto(CodPiata piata, Double linie, double probabilitate, double cota, int esantion) {
+            this(piata, linie, probabilitate, cota, esantion, null);
+        }
     }
 
     public record LigaDto(long id, String nume, String logo) {

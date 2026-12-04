@@ -31,7 +31,7 @@ function ChipForma({ m }: { m: MeciFormaClasament }) {
     <Link
       to={`/meci/${m.fixtureId}/centru`}
       title={titlu}
-      className={`flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white transition hover:opacity-80 ${CULOARE_FORMA[m.rezultat]}`}
+      className={`flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-onprimary transition hover:opacity-80 ${CULOARE_FORMA[m.rezultat]}`}
     >
       {m.rezultat}
     </Link>

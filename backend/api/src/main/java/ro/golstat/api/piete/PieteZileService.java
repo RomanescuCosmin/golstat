@@ -5,6 +5,9 @@ import org.springframework.transaction.annotation.Transactional;
 import ro.golstat.api.entity.Fixture;
 import ro.golstat.api.entity.League;
 import ro.golstat.api.entity.Team;
+import ro.golstat.api.numaratoare.AjustarePiete;
+import ro.golstat.api.numaratoare.IncarcareNumaratoare;
+import ro.golstat.api.numaratoare.NumaratoareMeci;
 import ro.golstat.api.piete.PieteZileDto.CotaPiataDto;
 import ro.golstat.api.piete.PieteZileDto.LigaDto;
 import ro.golstat.api.piete.PieteZileDto.MeciPieteDto;
@@ -12,13 +15,7 @@ import ro.golstat.api.piete.PieteZileDto.ZiDto;
 import ro.golstat.api.prediction.PredictieMeciDto.EchipaDto;
 import ro.golstat.api.prediction.PredictionService;
 import ro.golstat.api.preview.StatisticiAvansateBuilder;
-import ro.golstat.api.preview.StatisticiAvansateBuilder.FerestreEchipa;
 import ro.golstat.api.preview.StatisticiAvansateDto;
-import ro.golstat.api.preview.StatisticiAvansateDto.CornereReprizeDto;
-import ro.golstat.api.preview.StatisticiAvansateDto.LinieDto;
-import ro.golstat.api.preview.StatisticiAvansateDto.PiataDto;
-import ro.golstat.api.preview.StatisticiAvansateDto.PiataEchipaDto;
-import ro.golstat.api.preview.StatisticiAvansateDto.PieteEchipeDto;
 import ro.golstat.api.repository.FixtureRepository;
 import ro.golstat.api.repository.FixtureTeamStatsRepository;
 import ro.golstat.api.repository.LeagueRepository;
@@ -27,23 +24,17 @@ import ro.golstat.api.stats.CountLeagueAverageService;
 import ro.golstat.api.stats.CountLeagueAverages;
 import ro.golstat.api.stats.FerestreBatchService;
 import ro.golstat.api.stats.FerestreMeci;
-import ro.golstat.api.stats.ForteAdversariService;
-import ro.golstat.api.stats.LeagueAverageService;
-import ro.golstat.api.stats.LeagueAverages;
 import ro.golstat.api.stats.RefereeCardAverageRow;
 import ro.golstat.common.GolstatConstants;
+import ro.golstat.stats.numaratoare.Numaratoare;
 import ro.golstat.stats.cards.RefereeFactor;
-import ro.golstat.stats.goals.ForteAdversari;
 import ro.golstat.stats.match.MatchGoalModel;
-import ro.golstat.stats.model.EventCountSample;
-import ro.golstat.stats.odds.Odds;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,21 +71,16 @@ public class PieteZileService {
     private final LeagueRepository leagues;
     private final FixtureTeamStatsRepository teamStats;
     private final FerestreBatchService ferestre;
-    private final LeagueAverageService leagueAverages;
     private final CountLeagueAverageService countAverages;
-    private final ForteAdversariService forteAdversari;
 
     public PieteZileService(FixtureRepository fixtures, TeamRepository teams, LeagueRepository leagues,
                             FixtureTeamStatsRepository teamStats, FerestreBatchService ferestre,
-                            LeagueAverageService leagueAverages, CountLeagueAverageService countAverages,
-                            ForteAdversariService forteAdversari) {
-        this.forteAdversari = forteAdversari;
+                            CountLeagueAverageService countAverages) {
         this.fixtures = fixtures;
         this.teams = teams;
         this.leagues = leagues;
         this.teamStats = teamStats;
         this.ferestre = ferestre;
-        this.leagueAverages = leagueAverages;
         this.countAverages = countAverages;
     }
 
@@ -109,9 +95,13 @@ public class PieteZileService {
 
     /** {@code faraLocatie}: ultimele meciuri ale echipelor indiferent de teren (fara regula acasa/deplasare). */
     public PieteZileDto piete(int zile, boolean doarCompetitia, boolean faraLocatie) {
+        return piete(zile, doarCompetitia, faraLocatie, NumaratoareMeci.mod(faraLocatie));
+    }
+
+    public PieteZileDto piete(int zile, boolean doarCompetitia, boolean faraLocatie, Numaratoare.Mod mod) {
         // zile calendaristice intregi, de azi — altfel o fereastra rulanta de 3×24h ar atinge 4 date diferite
         LocalDate azi = LocalDate.now(ZoneOffset.UTC);
-        return piete(azi, azi.plusDays(zile - 1L), doarCompetitia, faraLocatie);
+        return piete(azi, azi.plusDays(zile - 1L), doarCompetitia, faraLocatie, mod);
     }
 
     /** Cele mai lungi perioade alese din interfata (zile calendaristice). */
@@ -129,6 +119,13 @@ public class PieteZileService {
 
     @Transactional(readOnly = true)
     public PieteZileDto piete(LocalDate de, LocalDate panaLa, boolean doarCompetitia, boolean faraLocatie) {
+        return piete(de, panaLa, doarCompetitia, faraLocatie, NumaratoareMeci.mod(faraLocatie));
+    }
+
+    /** {@code mod}: ce seturi intra in numaratoare (si in procentul ajustat) — dupa filtrul ales. */
+    @Transactional(readOnly = true)
+    public PieteZileDto piete(LocalDate de, LocalDate panaLa, boolean doarCompetitia, boolean faraLocatie,
+                              Numaratoare.Mod mod) {
         OffsetDateTime acum = OffsetDateTime.now(ZoneOffset.UTC);
         OffsetDateTime start = de.atStartOfDay().atOffset(ZoneOffset.UTC);
         if (start.isBefore(acum)) {
@@ -153,10 +150,7 @@ public class PieteZileService {
         Map<Long, League> ligi = ligi(meciuri);
         Map<Long, FerestreMeci> ferestrePerMeci = ferestre.ferestre(meciuri, FEREASTRA, HISTORY_FETCH, doarCompetitia, faraLocatie);
         Map<String, RefereeCardAverageRow> arbitri = arbitri(meciuri, acum);
-        ForteAdversari forte = forteAdversari.pentru(ferestrePerMeci.values().stream()
-                .flatMap(m -> Stream.of(m.istoricGazde(), m.istoricOaspeti())).toList(), acum);
 
-        Map<String, LeagueAverages> cacheGoluri = new HashMap<>();
         Map<String, CountLeagueAverages> cacheCounturi = new HashMap<>();
         Map<LocalDate, List<MeciPieteDto>> peZi = new LinkedHashMap<>();
 
@@ -167,9 +161,7 @@ public class PieteZileService {
             }
             // meciuri viitoare: tot ce s-a terminat inainte de kickoff s-a terminat deja acum, deci "acum" da
             // aceleasi medii ca pagina de meci (care taie la kickoff), cu un singur query per liga
-            String cheie = f.getLeagueId() + ":" + f.getSeasonYear();
-            LeagueAverages mediiGoluri = cacheGoluri.computeIfAbsent(cheie,
-                    k -> leagueAverages.averages(f.getLeagueId(), f.getSeasonYear(), acum));
+            String cheie = IncarcareNumaratoare.cheieLiga(f.getLeagueId(), f.getSeasonYear());
             CountLeagueAverages mediiCounturi = cacheCounturi.computeIfAbsent(cheie,
                     k -> countAverages.averages(f.getLeagueId(), f.getSeasonYear(), acum));
 
@@ -177,10 +169,13 @@ public class PieteZileService {
                     fer.gazde(), fer.oaspeti(), faraLocatie ? mediiCounturi.neutre() : mediiCounturi,
                     factorArbitru(f, arbitri, mediiCounturi.cartonasePeMeci()),
                     MatchGoalModel.predict(PredictionService.buildContext(
-                            fer.istoricGazde(), fer.istoricOaspeti(), mediiGoluri, forte, faraLocatie)),
+                            fer.istoricGazde(), fer.istoricOaspeti(), faraLocatie)),
                     null);
 
-            List<CotaPiataDto> piete = piete(fer, statistici);
+            NumaratoareMeci numaratoare = new NumaratoareMeci(f.getHomeTeamId(), f.getAwayTeamId(),
+                    fer.gazdeLigaSezon(), fer.oaspetiLigaSezon(), null, mod);
+            List<CotaPiataDto> piete = PieteMeci.cote(fer, AjustarePiete.aplica(statistici, numaratoare, f.getId()),
+                    numaratoare);
             if (piete.isEmpty()) {
                 continue;
             }
@@ -192,117 +187,6 @@ public class PieteZileService {
                 .sorted(Map.Entry.comparingByKey())
                 .map(e -> new ZiDto(e.getKey(), e.getValue()))
                 .toList());
-    }
-
-    /**
-     * Aplatizeaza analiza pe piete in lista compacta. Esantionul fiecarei piete = cate meciuri din
-     * istoricul celor doua echipe a folosit modelul (ultimele 7 acasa / in deplasare); esantion 0 → piata nu
-     * se trimite, deci meciul nu apare in filtrul respectiv.
-     */
-    private static List<CotaPiataDto> piete(FerestreMeci fer, StatisticiAvansateDto statistici) {
-        List<CotaPiataDto> out = new ArrayList<>();
-        int esantionGoluri = fer.gazde().goluriLocatie().size() + fer.oaspeti().goluriLocatie().size();
-        int esantionCornere = esantion(fer, f -> f.forma().cornere());
-        int esantionCartonase = esantion(fer, f -> f.forma().cartonase());
-
-        adaugaLinii(out, statistici.goluri(), CodPiata.GOLURI_PESTE, esantionGoluri, false);
-        adaugaLinii(out, statistici.goluri(), CodPiata.GOLURI_SUB, esantionGoluri, true);
-        adaugaLiniiInterval(out, statistici, esantionGoluri);
-        if (statistici.gg() != null && esantionGoluri > 0) {
-            adauga(out, CodPiata.GG, null, statistici.gg().probabilitate(), esantionGoluri);
-            adauga(out, CodPiata.NG, null, 1 - statistici.gg().probabilitate(), esantionGoluri);
-        }
-        adaugaLinii(out, statistici.cornere(), CodPiata.CORNERE_PESTE, esantionCornere, false);
-        adaugaLinii(out, statistici.faulturi(), CodPiata.FAULTURI_PESTE,
-                esantion(fer, f -> f.forma().faulturi()), false);
-        adaugaLinii(out, statistici.cartonase(), CodPiata.CARTONASE_PESTE, esantionCartonase, false);
-        if (statistici.egaluri() != null && esantionGoluri > 0) {
-            adauga(out, CodPiata.EGAL_PAUZA, null, statistici.egaluri().egalPauza(), esantionGoluri);
-            adauga(out, CodPiata.EGAL_FINAL, null, statistici.egaluri().egalFinal(), esantionGoluri);
-        }
-        if (statistici.reprize() != null && esantionGoluri > 0) {
-            var r = statistici.reprize();
-            adauga(out, CodPiata.GOLURI_REPRIZA1_PESTE, 0.5, r.golRepriza1(), esantionGoluri);
-            adauga(out, CodPiata.GOLURI_REPRIZA1_PESTE, 1.5, r.peste15Repriza1(), esantionGoluri);
-            adauga(out, CodPiata.GOLURI_REPRIZA2_PESTE, 0.5, r.golRepriza2(), esantionGoluri);
-            adauga(out, CodPiata.GOLURI_REPRIZA2_PESTE, 1.5, r.peste15Repriza2(), esantionGoluri);
-        }
-        PieteEchipeDto echipe = statistici.echipe();
-        if (echipe != null) {
-            adaugaEchipa(out, echipe.goluri(), CodPiata.GOLURI_GAZDE_PESTE, CodPiata.GOLURI_OASPETI_PESTE,
-                    esantionGoluri);
-            adaugaEchipa(out, echipe.cornere(), CodPiata.CORNERE_GAZDE_PESTE, CodPiata.CORNERE_OASPETI_PESTE,
-                    esantionCornere);
-            adaugaEchipa(out, echipe.cartonase(), CodPiata.CARTONASE_GAZDE_PESTE,
-                    CodPiata.CARTONASE_OASPETI_PESTE, esantionCartonase);
-        }
-        CornereReprizeDto reprize = statistici.cornereReprize();
-        if (reprize != null) {
-            int esantionR1 = esantion(fer, f -> f.forma().cornereRepriza1());
-            int esantionR2 = esantion(fer, f -> f.forma().cornereRepriza2());
-            adaugaLinii(out, reprize.repriza1(), CodPiata.CORNERE_REPRIZA1_PESTE, esantionR1, false);
-            adaugaLinii(out, reprize.repriza2(), CodPiata.CORNERE_REPRIZA2_PESTE, esantionR2, false);
-            adaugaLinii(out, reprize.repriza1(), CodPiata.CORNERE_REPRIZA1_SUB, esantionR1, true);
-            adaugaLinii(out, reprize.repriza2(), CodPiata.CORNERE_REPRIZA2_SUB, esantionR2, true);
-        }
-        return List.copyOf(out);
-    }
-
-    /**
-     * Intervalul de goluri („intre 1 si 3”) se calculeaza in pagina din liniile „peste” 0.5 … 6.5:
-     * P(intre a si b) = P(peste a−0.5) − P(peste b+0.5). Trimitem liniile care lipsesc din cele standard,
-     * din aceeasi distributie a modelului. Probabilitatea 0 n-are cota, dar e nevoie de ea ca margine:
-     * o pastram cat de mica e, ca sa nu lipseasca linia.
-     */
-    private static void adaugaLiniiInterval(List<CotaPiataDto> out, StatisticiAvansateDto statistici, int esantion) {
-        if (statistici.intervalGoluri() == null || esantion == 0) {
-            return;
-        }
-        Set<Double> existente = new HashSet<>();
-        statistici.goluri().linii().forEach(l -> existente.add(l.linie()));
-        List<Double> d = statistici.intervalGoluri().distributie();
-        double peste = 1.0;
-        for (int k = 0; k < d.size() - 1; k++) {
-            peste -= d.get(k);
-            double linie = k + 0.5;
-            if (!existente.contains(linie)) {
-                adauga(out, CodPiata.GOLURI_PESTE, linie, Math.max(peste, PROBABILITATE_MINIMA), esantion);
-            }
-        }
-    }
-
-    private static final double PROBABILITATE_MINIMA = 0.0001;
-
-    private static int esantion(FerestreMeci fer, Function<FerestreEchipa, List<EventCountSample>> piata) {
-        return piata.apply(fer.gazde()).size() + piata.apply(fer.oaspeti()).size();
-    }
-
-    private static void adaugaEchipa(List<CotaPiataDto> out, PiataEchipaDto piata, CodPiata gazde,
-                                     CodPiata oaspeti, int esantion) {
-        if (piata == null || esantion == 0) {
-            return;
-        }
-        piata.gazde().forEach(l -> adauga(out, gazde, l.linie(), l.probabilitate(), esantion));
-        piata.oaspeti().forEach(l -> adauga(out, oaspeti, l.linie(), l.probabilitate(), esantion));
-    }
-
-    private static void adaugaLinii(List<CotaPiataDto> out, PiataDto piata, CodPiata cod,
-                                    int esantion, boolean sub) {
-        if (piata == null || esantion == 0) {
-            return;
-        }
-        for (LinieDto linie : piata.linii()) {
-            adauga(out, cod, linie.linie(),
-                    sub ? 1 - linie.probabilitate() : linie.probabilitate(), esantion);
-        }
-    }
-
-    /** Probabilitatile la 0 (sau nefinite) n-au cota utila (1/0 = infinit) — le sarim. */
-    private static void adauga(List<CotaPiataDto> out, CodPiata cod, Double linie, double p, int esantion) {
-        if (!Double.isFinite(p) || p <= 0) {
-            return;
-        }
-        out.add(new CotaPiataDto(cod, linie, p, rotunjit(Odds.fromProbability(p)), esantion));
     }
 
     private static MeciPieteDto meci(Fixture f, Map<Long, League> ligi, Map<Long, Team> echipe,
@@ -360,9 +244,5 @@ public class PieteZileService {
         List<Long> ids = meciuri.stream().map(Fixture::getLeagueId).filter(Objects::nonNull).distinct().toList();
         return leagues.findAllById(ids).stream()
                 .collect(Collectors.toMap(League::getId, Function.identity(), (a, b) -> a));
-    }
-
-    private static double rotunjit(double valoare) {
-        return Math.round(valoare * 100.0) / 100.0;
     }
 }

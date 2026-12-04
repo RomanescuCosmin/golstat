@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import ro.golstat.api.entity.FixtureLineupPlayer;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface FixtureLineupPlayerRepository extends JpaRepository<FixtureLineupPlayer, FixtureLineupPlayer.Pk> {
@@ -13,6 +14,8 @@ public interface FixtureLineupPlayerRepository extends JpaRepository<FixtureLine
     List<FixtureLineupPlayer> findByFixtureId(Long fixtureId);
 
     List<FixtureLineupPlayer> findByFixtureIdAndTeamId(Long fixtureId, Long teamId);
+
+    List<FixtureLineupPlayer> findByTeamIdAndFixtureIdIn(Long teamId, Collection<Long> fixtureIds);
 
     /** Bulk delete (executat imediat), ca INSERT-urile replace-ului sa vina garantat DUPA. */
     @Modifying

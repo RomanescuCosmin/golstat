@@ -160,7 +160,7 @@ function SelectorSectiune({ activ, onSchimba }: { activ: SectiuneId; onSchimba: 
             <span
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] transition duration-200 ${
                 selectat
-                  ? 'bg-gradient-to-br from-primary to-[#1D4ED8] text-white shadow-[0_4px_12px_rgb(var(--gs-primary)/0.35)]'
+                  ? 'bg-primary text-onprimary'
                   : 'bg-ink2/10 text-ink2 group-hover:text-ink'
               }`}
             >
@@ -334,7 +334,7 @@ export function CompetitiePage() {
             )}
 
             {sectiune === 'golgheteri' && (
-              <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 [&>*]:min-w-0 lg:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 [&>*]:min-w-0 md:grid-cols-2">
                 <TopCompetitie titlu="Golgheteri" jucatori={date.golgheteri} />
                 <TopCompetitie titlu="Pase decisive" jucatori={date.pasatori} />
               </div>

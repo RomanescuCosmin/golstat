@@ -10,6 +10,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import ro.golstat.api.entity.FixtureTeamStats;
 import ro.golstat.api.ingest.IngestService;
+import ro.golstat.api.entity.Fixture;
+import ro.golstat.api.repository.FixtureRepository;
 import ro.golstat.api.repository.FixtureTeamStatsRepository;
 import ro.golstat.collector.provider.DataProvider;
 import ro.golstat.collector.provider.bzzoiro.BzzoiroProperties;
@@ -20,6 +22,7 @@ import ro.golstat.common.dto.SeasonDto;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
@@ -46,9 +49,11 @@ public class ActualizareProgram {
     private final FixtureTeamStatsRepository teamStats;
     private final FinalizareMeci finalizare;
     private final BzzoiroProperties props;
+    private final FixtureRepository fixtures;
 
     public ActualizareProgram(DataProvider provider, IngestService ingest, FixtureTeamStatsRepository teamStats,
-                              FinalizareMeci finalizare, BzzoiroProperties props) {
+                              FinalizareMeci finalizare, BzzoiroProperties props, FixtureRepository fixtures) {
+        this.fixtures = fixtures;
         this.provider = provider;
         this.ingest = ingest;
         this.teamStats = teamStats;
@@ -77,6 +82,36 @@ public class ActualizareProgram {
 
     static final Duration DURATA_MECI = Duration.ofHours(3);
 
+    /**
+     * Meciurile neincepute din fereastra pe care furnizorul nu le mai intoarce si nici nu le mai gaseste dupa id
+     * au fost sterse acolo (ex. un meci creat de doua ori, cu doua id-uri); altfel raman la noi ca dubluri „NS“ langa meciul real.
+     */
+    private void stergeFantome(Long liga, List<FixtureDto> lista, LocalDate azi) {
+        if (lista.isEmpty()) {
+            return;
+        }
+        Set<Long> laFurnizor = lista.stream().map(FixtureDto::id).collect(Collectors.toSet());
+        OffsetDateTime de = azi.minusDays(ZILE_INAPOI).atStartOfDay().atOffset(ZoneOffset.UTC);
+        List<Fixture> fantome = fixtures.findByDay(liga, de, azi.plusDays(ZILE_INAINTE).atStartOfDay().atOffset(ZoneOffset.UTC))
+                .stream()
+                .filter(f -> GolstatConstants.FixtureStatus.NOT_STARTED.equals(f.getStatusShort()))
+                .filter(f -> !laFurnizor.contains(f.getId()))
+                .toList();
+        if (fantome.isEmpty()) {
+            return;
+        }
+        // un meci amanat iese din fereastra, dar inca exista: ii luam data noua in loc sa-l stergem
+        List<FixtureDto> mutate = provider.fixturesByIds(fantome.stream().map(Fixture::getId).toList());
+        mutate.forEach(ingest::ingestFixture);
+        Set<Long> existente = mutate.stream().map(FixtureDto::id).collect(Collectors.toSet());
+        fantome = fantome.stream().filter(f -> !existente.contains(f.getId())).toList();
+        if (!fantome.isEmpty()) {
+            fixtures.deleteAll(fantome);
+            log.info("Liga {}: {} meciuri sterse la furnizor eliminate {}", liga, fantome.size(),
+                    fantome.stream().map(Fixture::getId).toList());
+        }
+    }
+
     private void actualizeaza(Instant fortatDupa) {
         LocalDate azi = LocalDate.now(ZoneOffset.UTC);
         int meciuri = 0;
@@ -90,6 +125,7 @@ public class ActualizareProgram {
                 List<FixtureDto> lista = provider.fixtures(liga, sezoane.get(0).year(),
                         azi.minusDays(ZILE_INAPOI), azi.plusDays(ZILE_INAINTE));
                 lista.forEach(ingest::ingestFixture);
+                stergeFantome(liga, lista, azi);
                 meciuri += lista.size();
                 // izolat: un clasament esuat nu trebuie sa blocheze completarea meciurilor terminate
                 try {

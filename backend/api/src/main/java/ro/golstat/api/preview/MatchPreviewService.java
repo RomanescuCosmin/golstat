@@ -11,6 +11,11 @@ import ro.golstat.api.entity.FixtureTeamStats;
 import ro.golstat.api.entity.Injury;
 import ro.golstat.api.entity.Player;
 import ro.golstat.api.entity.Team;
+import ro.golstat.api.numaratoare.AjustarePiete;
+import ro.golstat.api.numaratoare.IncarcareNumaratoare;
+import ro.golstat.api.numaratoare.NumaratoareMeci;
+import ro.golstat.api.numaratoare.NumaratoarePiataDto;
+import ro.golstat.api.piete.PieteMeci;
 import ro.golstat.api.prediction.PredictieMeciDto;
 import ro.golstat.api.prediction.PredictieMeciDto.EchipaDto;
 import ro.golstat.api.prediction.PredictieMeciMapper;
@@ -28,16 +33,15 @@ import ro.golstat.api.repository.PlayerRepository;
 import ro.golstat.api.repository.TeamRepository;
 import ro.golstat.api.stats.CountLeagueAverageService;
 import ro.golstat.api.stats.CountLeagueAverages;
+import ro.golstat.api.stats.FerestreMeci;
 import ro.golstat.api.stats.IstoricCounturi;
-import ro.golstat.api.stats.ForteAdversariService;
-import ro.golstat.api.stats.LeagueAverageService;
-import ro.golstat.api.stats.LeagueAverages;
 import ro.golstat.api.stats.MatchHistoryService;
 import ro.golstat.api.stats.RefereeService;
 import ro.golstat.api.stats.RefereeProfile;
 import ro.golstat.api.stats.StatsHistoryService;
 import ro.golstat.common.FormatieGrid;
 import ro.golstat.common.GolstatConstants;
+import ro.golstat.stats.numaratoare.Numaratoare;
 import ro.golstat.stats.form.MatchWindow;
 import ro.golstat.stats.match.MatchGoalModel;
 import ro.golstat.stats.match.MatchPrediction;
@@ -87,7 +91,6 @@ public class MatchPreviewService {
     private final MatchHistoryService history;
     private final StatsHistoryService statsHistory;
     private final CountLeagueAverageService countAverages;
-    private final LeagueAverageService leagueAverages;
     private final RefereeService referees;
     private final TeamRepository teams;
     private final FixtureLineupRepository lineups;
@@ -97,7 +100,6 @@ public class MatchPreviewService {
     private final FixtureTeamStatsRepository teamStats;
     private final FixtureEventRepository events;
     private final FixtureTeamHalfStatsRepository halfStats;
-    private final ForteAdversariService forteAdversari;
 
     /** Adresa pozelor de jucator la furnizor, cu {id}; goala = doar pozele din baza. */
     @Value("${golstat.foto-jucator-url:}")
@@ -105,20 +107,18 @@ public class MatchPreviewService {
 
     public MatchPreviewService(PredictionService predictions, FixtureRepository fixtures,
                                MatchHistoryService history, StatsHistoryService statsHistory,
-                               CountLeagueAverageService countAverages, LeagueAverageService leagueAverages,
+                               CountLeagueAverageService countAverages,
                                RefereeService referees, TeamRepository teams,
                                FixtureLineupRepository lineups, FixtureLineupPlayerRepository lineupPlayers,
                                InjuryRepository injuries, PlayerRepository players,
                                FixtureTeamStatsRepository teamStats, FixtureEventRepository events,
-                               FixtureTeamHalfStatsRepository halfStats, ForteAdversariService forteAdversari) {
+                               FixtureTeamHalfStatsRepository halfStats) {
         this.halfStats = halfStats;
-        this.forteAdversari = forteAdversari;
         this.predictions = predictions;
         this.fixtures = fixtures;
         this.history = history;
         this.statsHistory = statsHistory;
         this.countAverages = countAverages;
-        this.leagueAverages = leagueAverages;
         this.referees = referees;
         this.teams = teams;
         this.lineups = lineups;
@@ -143,39 +143,46 @@ public class MatchPreviewService {
      * de teren (fara regula acasa/deplasare), iar media ligii fara avantajul gazdelor.
      */
     public PrevizualizareMeciDto previzualizare(long fixtureId, boolean doarCompetitia, boolean faraLocatie) {
+        return previzualizare(fixtureId, doarCompetitia, faraLocatie, NumaratoareMeci.mod(faraLocatie));
+    }
+
+    /** {@code mod}: ce seturi intra in numaratoare (si in procentul ajustat), ca pe pagina Piete. */
+    public PrevizualizareMeciDto previzualizare(long fixtureId, boolean doarCompetitia, boolean faraLocatie,
+                                                Numaratoare.Mod mod) {
         MatchLocation locGazde = faraLocatie ? null : MatchLocation.HOME;
         MatchLocation locOaspeti = faraLocatie ? null : MatchLocation.AWAY;
         PredictieMeciDto predictie = predictions.predict(fixtureId)
                 .orElseThrow(() -> new PredictionNotFoundException(fixtureId));
         Fixture meci = fixtures.findById(fixtureId)
                 .orElseThrow(() -> new PredictionNotFoundException(fixtureId));
-        Long liga = doarCompetitia ? meci.getLeagueId() : null;
-
-        List<MatchSample> istoricGazde =
-                history.lastMatches(meci.getHomeTeamId(), meci.getKickoff(), HISTORY_FETCH, liga);
-        List<MatchSample> istoricOaspeti =
-                history.lastMatches(meci.getAwayTeamId(), meci.getKickoff(), HISTORY_FETCH, liga);
-        IstoricCounturi counturiGazde =
-                statsHistory.istoric(meci.getHomeTeamId(), meci.getKickoff(), HISTORY_FETCH, liga);
-        IstoricCounturi counturiOaspeti =
-                statsHistory.istoric(meci.getAwayTeamId(), meci.getKickoff(), HISTORY_FETCH, liga);
+        List<MatchSample> istoricGazde = istoricMeciuri(meci.getHomeTeamId(), meci, doarCompetitia);
+        List<MatchSample> istoricOaspeti = istoricMeciuri(meci.getAwayTeamId(), meci, doarCompetitia);
+        IstoricCounturi counturiGazde = istoricCounturi(meci.getHomeTeamId(), meci, doarCompetitia);
+        IstoricCounturi counturiOaspeti = istoricCounturi(meci.getAwayTeamId(), meci, doarCompetitia);
         CountLeagueAverages mediiCounturi = countAverages.averages(meci.getLeagueId(), meci.getSeasonYear(), meci.getKickoff());
-        LeagueAverages mediiGoluri = leagueAverages.averages(meci.getLeagueId(), meci.getSeasonYear(), meci.getKickoff());
         double factorArbitru = referees.factor(meci.getReferee(), mediiCounturi.cartonasePeMeci(), meci.getKickoff());
         MatchPrediction modelGoluri = MatchGoalModel.predict(
-                PredictionService.buildContext(istoricGazde, istoricOaspeti, mediiGoluri,
-                        forteAdversari.pentru(List.of(istoricGazde, istoricOaspeti), meci.getKickoff()), faraLocatie));
+                PredictionService.buildContext(istoricGazde, istoricOaspeti, faraLocatie));
         if (doarCompetitia || faraLocatie) {
             predictie = PredictieMeciMapper.toDto(meci, modelGoluri,
                     teams.findById(meci.getHomeTeamId()).orElse(null),
                     teams.findById(meci.getAwayTeamId()).orElse(null));
         }
 
-        StatisticiAvansateDto statistici = StatisticiAvansateBuilder.build(
-                ferestre(istoricGazde, counturiGazde, locGazde),
-                ferestre(istoricOaspeti, counturiOaspeti, locOaspeti),
+        FerestreEchipa ferestreGazde = ferestre(istoricGazde, counturiGazde, locGazde);
+        FerestreEchipa ferestreOaspeti = ferestre(istoricOaspeti, counturiOaspeti, locOaspeti);
+        NumaratoareMeci numaratoare = IncarcareNumaratoare.pentruMeci(fixtures, teamStats, halfStats, meci, mod,
+                !doarCompetitia && IncarcareNumaratoare.esteCupaNationala(meci.getLeagueId()));
+        StatisticiAvansateDto statistici = AjustarePiete.aplica(StatisticiAvansateBuilder.build(
+                ferestreGazde, ferestreOaspeti,
                 faraLocatie ? mediiCounturi.neutre() : mediiCounturi, factorArbitru,
-                modelGoluri, rezultatStatistici(meci));
+                modelGoluri, rezultatStatistici(meci)), numaratoare, fixtureId);
+        List<NumaratoarePiataDto> numarate = PieteMeci.cote(
+                        new FerestreMeci(ferestreGazde, ferestreOaspeti, istoricGazde, istoricOaspeti),
+                        statistici, numaratoare).stream()
+                .filter(c -> c.numaratoare() != null)
+                .map(c -> new NumaratoarePiataDto(c.piata(), c.linie(), c.numaratoare()))
+                .toList();
 
         Map<Long, EchipaDto> adversari = adversari(istoricGazde, istoricOaspeti);
         return new PrevizualizareMeciDto(predictie,
@@ -187,7 +194,28 @@ public class MatchPreviewService {
                         statisticiEchipa(counturiOaspeti.statisticiEchipa())),
                 echipeDeStart(meci),
                 arbitru(meci, mediiCounturi.cartonasePeMeci(), factorArbitru),
-                meci.getLeagueId(), meci.getSeasonYear());
+                meci.getLeagueId(), meci.getSeasonYear(), numarate);
+    }
+
+    /** {@code doarCompetitia} = doar meciurile din competitia SI sezonul acestui meci; altfel toate. */
+    private List<MatchSample> istoricMeciuri(long echipa, Fixture meci, boolean doarCompetitia) {
+        if (!doarCompetitia) {
+            return history.lastMatches(echipa, meci.getKickoff(), HISTORY_FETCH, null);
+        }
+        if (meci.getSeasonYear() == null || meci.getLeagueId() == null) {
+            return history.lastMatches(echipa, meci.getKickoff(), HISTORY_FETCH, meci.getLeagueId());
+        }
+        return history.lastMatches(echipa, meci.getKickoff(), HISTORY_FETCH, meci.getLeagueId(), meci.getSeasonYear());
+    }
+
+    private IstoricCounturi istoricCounturi(long echipa, Fixture meci, boolean doarCompetitia) {
+        if (!doarCompetitia) {
+            return statsHistory.istoric(echipa, meci.getKickoff(), HISTORY_FETCH, null);
+        }
+        if (meci.getSeasonYear() == null || meci.getLeagueId() == null) {
+            return statsHistory.istoric(echipa, meci.getKickoff(), HISTORY_FETCH, meci.getLeagueId());
+        }
+        return statsHistory.istoric(echipa, meci.getKickoff(), HISTORY_FETCH, meci.getLeagueId(), meci.getSeasonYear());
     }
 
     /** Cardul arbitrului: istoricul lui din meciurile terminate dinaintea acestui meci. */

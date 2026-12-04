@@ -26,10 +26,10 @@ import { IconCalendar, IconChart, IconShield, IconStar, IconTrophy } from '../co
 
 const TABURI: Tab[] = [
   { id: 'prezentare', eticheta: 'Prezentare', icon: <IconStar width={16} height={16} /> },
+  { id: 'statistici', eticheta: 'Statistici', icon: <IconChart width={16} height={16} /> },
   { id: 'rezultate', eticheta: 'Rezultate', icon: <IconCalendar width={16} height={16} /> },
   { id: 'clasament', eticheta: 'Clasament', icon: <IconTrophy width={16} height={16} /> },
   { id: 'echipe', eticheta: 'Echipe probabile', icon: <IconShield width={16} height={16} /> },
-  { id: 'statistici', eticheta: 'Statistici', icon: <IconChart width={16} height={16} /> },
 ];
 
 export function PrevizualizarePage() {
@@ -112,7 +112,7 @@ export function PrevizualizarePage() {
               />
               <Link
                 to={`/meci/${id}/centru`}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90"
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-onprimary transition hover:opacity-90"
               >
                 Vezi desfășurarea meciului
               </Link>
@@ -198,6 +198,8 @@ export function PrevizualizarePage() {
                 onCompetitie={schimbaCompetitie}
                 locatie={locatie}
                 onLocatie={schimbaLocatie}
+                numaratoare={date.numaratoare}
+                fixtureId={id}
               />
             )}
           </div>

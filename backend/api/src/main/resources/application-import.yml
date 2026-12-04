@@ -21,4 +21,7 @@ golstat:
     # 2026-11-20: importate 41, 42, 43 (League One, League Two, National League).
     # 2026-11-20: importata si 62 (Ligue 2).
     # 2026-11-23: importata si 141 (Segunda Division).
+    # 2026-12-02: importate 113, 114 (Suedia), 244 (Finlanda), 197 (Grecia) si cupele 45 (FA Cup),
+    #   48 (EFL Cup), 143 (Copa del Rey), 137 (Coppa Italia), 81 (DFB Pokal).
+    # 2026-12-04: importate statisticile pe jucator (`doar-jucatori`) pentru toate cele 38 de competitii.
     tinte: []

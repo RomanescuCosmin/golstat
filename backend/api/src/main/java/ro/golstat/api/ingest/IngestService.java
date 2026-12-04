@@ -312,9 +312,16 @@ public class IngestService {
         if (valide.isEmpty()) {
             return;
         }
+        // bzzoiro nu trimite numele in statisticile individuale → le luam din formatia meciului
+        Map<Long, String> dinFormatie = new java.util.HashMap<>();
+        if (valide.stream().anyMatch(d -> d.playerName() == null)) {
+            lineupPlayers.findByFixtureId(valide.get(0).fixtureId())
+                    .forEach(p -> dinFormatie.put(p.getPlayerId(), p.getPlayerName()));
+        }
         // ensure* O SINGURA data per id (vezi nota de la ingestEvents)
         Map<Long, String> jucatori = new LinkedHashMap<>();
-        valide.forEach(d -> jucatori.putIfAbsent(d.playerId(), d.playerName()));
+        valide.forEach(d -> jucatori.putIfAbsent(d.playerId(),
+                d.playerName() != null ? d.playerName() : dinFormatie.get(d.playerId())));
         jucatori.forEach(this::ensurePlayer);
         List<Long> teamIds = valide.stream().map(FixturePlayerStatsDto::teamId).distinct().toList();
         teamIds.forEach(this::ensureTeam);

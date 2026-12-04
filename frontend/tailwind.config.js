@@ -7,26 +7,28 @@ export default {
       colors: {
         bg: 'rgb(var(--gs-bg) / <alpha-value>)',
         card: 'rgb(var(--gs-card) / <alpha-value>)',
+        card2: 'rgb(var(--gs-card2) / <alpha-value>)',
+        onprimary: 'rgb(var(--gs-onprimary) / <alpha-value>)',
+        mid: 'rgb(var(--gs-mid) / <alpha-value>)',
         ink: 'rgb(var(--gs-ink) / <alpha-value>)',
         ink2: 'rgb(var(--gs-ink2) / <alpha-value>)',
         line: 'rgb(var(--gs-line) / <alpha-value>)',
         primary: 'rgb(var(--gs-primary) / <alpha-value>)',
-        // Accentul paginii de piete: violet, ca selectiile din filtre sa nu se confunde nici cu
-        // albastrul de navigatie, nici cu verdele barelor de sansa.
+        // Accentul filtrelor de pe Piete (acelasi verde ca primary).
         piata: 'rgb(var(--gs-piata) / <alpha-value>)',
         accent: 'rgb(var(--gs-accent) / <alpha-value>)',
         win: 'rgb(var(--gs-win) / <alpha-value>)',
         draw: 'rgb(var(--gs-draw) / <alpha-value>)',
       },
       borderRadius: {
-        // Radius de brand (design system GolStat): carduri 18, butoane 12, inputuri 14.
-        card: '18px',
+        // Radius de brand (design system GolStat): carduri 16, butoane 12, inputuri 14.
+        card: '16px',
         btn: '12px',
         input: '14px',
       },
       boxShadow: {
         // Umbra premium subtila, non-glossy (design system GolStat).
-        card: '0 8px 30px rgba(15, 23, 42, 0.06)',
+        card: '0 1px 2px rgba(15, 23, 42, 0.05)',
         cardHover: '0 12px 36px rgba(15, 23, 42, 0.10)',
       },
       keyframes: {

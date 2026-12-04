@@ -87,7 +87,7 @@ class BacktestIntervalGoluriTest {
 
             if (l[2] >= MIN_MECIURI_LIGA && gLoc.size() >= MIN_FEREASTRA && oLoc.size() >= MIN_FEREASTRA) {
                 MatchPrediction p = MatchGoalModel.predict(new MatchContext(
-                        GoalForm.of(samples(gLoc)), GoalForm.of(samples(oLoc)), l[0] / l[2], l[1] / l[2]));
+                        GoalForm.of(samples(gLoc)), GoalForm.of(samples(oLoc))));
                 double[] d = MatchGoalModel.distributieTotal(p, MAXIM);
                 int total = r.gG() + r.gO();
                 for (int[] iv : INTERVALE) {

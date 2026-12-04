@@ -196,6 +196,14 @@ describe('selectia de piata', () => {
     expect(linieValida('egaluri', null)).toBeNull();
   });
 
+  it('egalurile au o singura optiune: pauza sau final egal', () => {
+    expect(optiuniPiata('egaluri')).toEqual([
+      { valoare: 'PAUZA_SAU_FINAL_EGAL|', eticheta: 'Pauză sau final egal', cod: 'PAUZA_SAU_FINAL_EGAL', linie: null },
+    ]);
+    expect(etichetaPiata('egaluri', 'PAUZA_SAU_FINAL_EGAL', null)).toBe('Pauză sau final egal');
+    expect(codValid('egaluri', 'GG')).toBe('PAUZA_SAU_FINAL_EGAL');
+  });
+
   it('codValid cade pe prima optiune a grupului', () => {
     expect(codValid('cornere', 'GOLURI_PESTE')).toBe('CORNERE_PESTE');
     expect(codValid('goluri', 'GOLURI_SUB')).toBe('GOLURI_SUB');

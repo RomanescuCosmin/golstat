@@ -1,6 +1,8 @@
 package ro.golstat.stats.cards;
 
 import org.junit.jupiter.api.Test;
+import ro.golstat.stats.counts.EventCountStats;
+import ro.golstat.stats.counts.TeamCountModel;
 import ro.golstat.stats.market.EventLineStats;
 import ro.golstat.stats.math.NegativeBinomial;
 import ro.golstat.stats.math.Shrinkage;
@@ -60,6 +62,17 @@ class CardMarketTest {
         double calm = CardMarket.of(window44(), 4.4, 1.0, R, 4.5).line(4.5).overRate();
         double strict = CardMarket.of(window44(), 4.4, 1.25, R, 4.5).line(4.5).overRate();
         assertTrue(strict > calm, strict + " ar trebui > " + calm);
+    }
+
+    @Test
+    void lambdas_doarDinCeleDouaEchipe() {
+        // media ligii (2.0 / 2.2) nu mai conteaza. Gazdele acasa: iau 3, provoaca 2 (n=7); oaspetii: iau 1, provoaca 2.5 (n=5)
+        // gazde: (3 + 2.5) / 2 = 2.75; oaspeti: (1 + 2) / 2 = 1.5
+        TeamCountModel.LambdaMeci l = CardMarket.lambdas(2.0, 2.2,
+                new EventCountStats(7, 3, 2),
+                new EventCountStats(5, 1, 2.5));
+        assertEquals(2.75, l.gazde(), 1e-12);
+        assertEquals(1.5, l.oaspeti(), 1e-12);
     }
 
     @Test

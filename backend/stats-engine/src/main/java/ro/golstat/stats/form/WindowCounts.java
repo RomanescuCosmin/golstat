@@ -51,6 +51,20 @@ public final class WindowCounts {
         return count(window, m -> m.goalsForHt() == m.goalsAgainstHt());
     }
 
+    /** In cate meciuri a fost egal la pauza SAU la final (pariul „pauza sau final egal"). */
+    public static int drawsHalfOrFullTime(List<MatchSample> window) {
+        return count(window, m -> m.goalsFor() == m.goalsAgainst()
+                || (m.htKnown() && m.goalsForHt() == m.goalsAgainstHt()));
+    }
+
+    /**
+     * Meciurile in care „pauza sau final egal" se poate decide: fara scor la pauza doar un final egal
+     * il decide (castigat); altfel meciul nu intra in numaratoare.
+     */
+    public static int decidedHalfOrFullTime(List<MatchSample> window) {
+        return count(window, m -> m.htKnown() || m.goalsFor() == m.goalsAgainst());
+    }
+
     /** In cate meciuri s-a marcat (oricine) in prima repriza. */
     public static int goalInFirstHalf(List<MatchSample> window) {
         return count(window, m -> m.goalsForHt() + m.goalsAgainstHt() > 0);

@@ -51,6 +51,15 @@ public class MatchHistoryService {
                 .toList();
     }
 
+    /** Doar meciurile din competitia SI sezonul date (filtrul „Doar competitia si sezonul meciului“). */
+    public List<MatchSample> lastMatches(long teamId, OffsetDateTime before, int limit, long leagueId, int season) {
+        return fixtures.findRecentForTeamInLeagueSeason(teamId, leagueId, season, TERMINAL, before,
+                        PageRequest.of(0, limit))
+                .stream()
+                .map(f -> MatchSampleMapper.toSample(f, teamId, opponentRank(f, teamId)))
+                .toList();
+    }
+
     /**
      * Ca {@link #lastMatches}, dar FARA rangul adversarului (rang null). Rangul se ia cu un lookup pe
      * {@code standings} per meci (N+1) si e folosit doar de filtrele pe clasament din piete secundare,

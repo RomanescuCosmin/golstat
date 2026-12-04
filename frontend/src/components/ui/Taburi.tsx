@@ -31,7 +31,7 @@ export function Taburi({ taburi, activ, onSchimba, varianta = 'linie', className
               onClick={() => onSchimba(tab.id)}
               className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition duration-200 ${
                 selectat
-                  ? 'bg-primary text-white shadow-card'
+                  ? 'bg-primary text-onprimary shadow-card'
                   : 'bg-ink2/10 text-ink2 hover:bg-ink2/20 hover:text-ink dark:bg-ink2/15'
               }`}
             >

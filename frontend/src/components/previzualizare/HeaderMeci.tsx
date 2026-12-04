@@ -26,7 +26,7 @@ export function HeaderMeci({ predictie }: HeaderMeciProps) {
             to={`/echipa/${echipaGazde.id}`}
             className="flex min-w-0 flex-col items-center gap-2 rounded-lg transition hover:opacity-80"
           >
-            <TeamLogo nume={echipaGazde.nume} logo={echipaGazde.logo} size={64} />
+            <TeamLogo nume={echipaGazde.nume} logo={echipaGazde.logo} size={64} className="h-[72px] w-[72px] rounded-2xl border border-line bg-card2 p-2" />
             <span className="max-w-full truncate text-center text-base font-bold text-ink sm:text-lg">
               {numeEchipa(echipaGazde)}
             </span>
@@ -61,7 +61,7 @@ export function HeaderMeci({ predictie }: HeaderMeciProps) {
             to={`/echipa/${echipaOaspeti.id}`}
             className="flex min-w-0 flex-col items-center gap-2 rounded-lg transition hover:opacity-80"
           >
-            <TeamLogo nume={echipaOaspeti.nume} logo={echipaOaspeti.logo} size={64} />
+            <TeamLogo nume={echipaOaspeti.nume} logo={echipaOaspeti.logo} size={64} className="h-[72px] w-[72px] rounded-2xl border border-line bg-card2 p-2" />
             <span className="max-w-full truncate text-center text-base font-bold text-ink sm:text-lg">
               {numeEchipa(echipaOaspeti)}
             </span>

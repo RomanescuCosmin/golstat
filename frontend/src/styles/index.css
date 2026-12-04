@@ -3,31 +3,40 @@
 @tailwind utilities;
 
 /* Design system GolStat — canale RGB, ca sa mearga /<alpha-value> in Tailwind. */
+/* Paleta „Grafit & Verde". Light: aceleasi roluri, verde inchis ca sa treaca contrastul pe alb. */
 :root {
-  --gs-bg: 243 246 251; /* #F3F6FB — gri-albastrui rece, pereche de light a fundalului dark */
+  --gs-bg: 244 245 247; /* #F4F5F7 */
   --gs-card: 255 255 255; /* #FFFFFF */
-  --gs-ink: 15 23 42; /* #0F172A */
-  --gs-ink2: 100 112 133; /* #647085 */
-  --gs-line: 226 231 240; /* #E2E7F0 */
-  --gs-primary: 37 99 235; /* #2563EB */
-  --gs-piata: 124 58 237; /* #7C3AED — accentul filtrelor din pagina de piete */
-  --gs-accent: 239 68 68; /* #EF4444 */
-  --gs-win: 34 165 91; /* #22A55B */
-  --gs-draw: 154 164 178; /* #9AA4B2 */
+  --gs-card2: 240 242 245; /* #F0F2F5 — suprafata in interiorul cardului */
+  --gs-ink: 17 20 24; /* #111418 */
+  --gs-ink2: 91 99 112; /* #5B6370 */
+  --gs-line: 225 228 233; /* #E1E4E9 */
+  --gs-primary: 5 150 105; /* #059669 */
+  --gs-onprimary: 255 255 255; /* text pe primary */
+  --gs-piata: 5 150 105; /* #059669 */
+  --gs-accent: 220 38 38; /* #DC2626 */
+  --gs-win: 5 150 105; /* #059669 */
+  --gs-mid: 217 119 6; /* #D97706 — scala procentelor: 50–69% */
+  --gs-jos: 220 38 38; /* #DC2626 — scala procentelor: sub 50% */
+  --gs-draw: 156 163 175; /* #9CA3AF */
 }
 
 .dark {
-  /* Tema principala: navy foarte inchis, carduri navy ridicate, albastru electric pe activ. */
-  --gs-bg: 6 10 22; /* #060A16 */
-  --gs-card: 13 20 38; /* #0D1426 */
-  --gs-ink: 236 240 248; /* #ECF0F8 */
-  --gs-ink2: 138 150 176; /* #8A96B0 */
-  --gs-line: 30 41 66; /* #1E2942 */
-  --gs-primary: 45 125 255; /* #2D7DFF — albastru electric */
-  --gs-piata: 167 139 250; /* #A78BFA — violetul se deschide pe fundal inchis, ca sa ramana lizibil */
-  --gs-accent: 255 77 94; /* #FF4D5E */
-  --gs-win: 58 168 112; /* #3AA870 */
-  --gs-draw: 104 116 140; /* #68748C */
+  /* Tema principala: grafit rece, carduri abia ridicate, un singur accent verde pe ce e activ. */
+  --gs-bg: 11 13 16; /* #0B0D10 */
+  --gs-card: 20 23 28; /* #14171C */
+  --gs-card2: 28 32 39; /* #1C2027 */
+  --gs-ink: 242 244 247; /* #F2F4F7 */
+  --gs-ink2: 154 163 175; /* #9AA3AF */
+  --gs-line: 38 43 51; /* #262B33 */
+  --gs-primary: 52 211 153; /* #34D399 — acelasi verde ca procentele de peste 70% */
+  --gs-onprimary: 11 13 16; /* text inchis pe verde */
+  --gs-piata: 52 211 153; /* #34D399 */
+  --gs-accent: 248 113 113; /* #F87171 */
+  --gs-win: 52 211 153; /* #34D399 */
+  --gs-mid: 245 158 11; /* #F59E0B — galben spre portocaliu, scala procentelor: 50–69% */
+  --gs-jos: 239 68 68; /* #EF4444 — rosu aprins, scala procentelor: sub 50% */
+  --gs-draw: 75 85 99; /* #4B5563 */
 }
 
 @layer base {

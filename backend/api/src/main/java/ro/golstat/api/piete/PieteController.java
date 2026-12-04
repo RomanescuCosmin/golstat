@@ -29,7 +29,7 @@ public class PieteController {
     @GetMapping("/zile")
     /**
      * Implicit urmatoarele {@code zile} zile; cu {@code de} + {@code pana} (ISO, ex. 2026-11-14) perioada aleasa
-     * de utilizator, inclusiv capetele.
+     * de utilizator, inclusiv capetele. {@code competitie=curenta} = formele doar din competitia si sezonul meciului.
      */
     public PieteZileDto zile(@RequestParam(defaultValue = "3") @Min(1) @Max(7) int zile,
                             @RequestParam(defaultValue = "toate") String competitie,

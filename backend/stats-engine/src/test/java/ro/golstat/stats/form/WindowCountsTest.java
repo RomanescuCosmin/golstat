@@ -54,6 +54,25 @@ class WindowCountsTest {
     }
 
     @Test
+    void halfOrFullTimeDraw_countsEitherDraw() {
+        // pauza SAU final egal: 2-1 (HT 1-1), 0-0, 3-0 (HT 0-0), 2-2 → 4 din 5; 1-2 (HT 1-0) pierdut
+        assertEquals(4, WindowCounts.drawsHalfOrFullTime(window()));
+        assertEquals(5, WindowCounts.decidedHalfOrFullTime(window()));
+    }
+
+    @Test
+    void halfOrFullTimeDraw_missingHalfTime_onlyFinalDrawDecides() {
+        LocalDate d = LocalDate.of(2026, 1, 1);
+        List<MatchSample> fereastra = List.of(
+                new MatchSample(d, true, 1, 1, 0, 0, null, null, false), // final egal → castigat
+                new MatchSample(d, true, 2, 1, 0, 0, null, null, false), // pauza necunoscuta → exclus
+                new MatchSample(d, true, 2, 0, 1, 0, null, null, true)   // nici pauza, nici final → pierdut
+        );
+        assertEquals(1, WindowCounts.drawsHalfOrFullTime(fereastra));
+        assertEquals(2, WindowCounts.decidedHalfOrFullTime(fereastra));
+    }
+
+    @Test
     void goalPerHalf() {
         // gol in R1: 1-1, 1-0, 0-1 → 3; gol in R2: 2-1→(1,0), 3-0→(3,0), 1-2→(0,2), 2-2→(2,1) → 4
         assertEquals(3, WindowCounts.goalInFirstHalf(window()));

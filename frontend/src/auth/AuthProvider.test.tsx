@@ -59,9 +59,25 @@ describe('AuthProvider', () => {
 
     await act(() => auth.autentifica('ana@ex.ro', 'parola'));
     expect(screen.getByTestId('stare')).toHaveTextContent('autentificat|ana@ex.ro');
+    expect(auth.mesaj?.text).toBe('Bine ai venit, Ana!');
 
     await act(() => auth.deconecteaza());
     expect(screen.getByTestId('stare')).toHaveTextContent('anonim|-');
+    expect(auth.mesaj?.text).toBe('Te-ai deconectat.');
+
+    act(() => auth.inchideMesaj());
+    expect(auth.mesaj).toBeNull();
+  });
+
+  test('autentificarea esuata nu afiseaza mesaj', async () => {
+    vi.mocked(api.getEu).mockResolvedValue(null);
+    vi.mocked(api.autentificare).mockRejectedValue(new Error('401'));
+    render(<AuthProvider><Sonda /></AuthProvider>);
+    await waitFor(() => expect(screen.getByTestId('stare')).toHaveTextContent('anonim'));
+
+    await act(() => auth.autentifica('ana@ex.ro', 'gresit').catch(() => undefined));
+
+    expect(auth.mesaj).toBeNull();
   });
 
   test('deconectarea esuata pe server tot curata starea locala', async () => {

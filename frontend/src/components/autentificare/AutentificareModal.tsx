@@ -36,7 +36,7 @@ export function AutentificareModal() {
               aria-pressed={modal.mod === mod}
               onClick={() => deschideModal(mod)}
               className={`h-9 rounded-full text-sm font-semibold transition ${
-                modal.mod === mod ? 'bg-primary text-white shadow-card' : 'text-ink2 hover:text-ink'
+                modal.mod === mod ? 'bg-primary text-onprimary shadow-card' : 'text-ink2 hover:text-ink'
               }`}
             >
               {eticheta}

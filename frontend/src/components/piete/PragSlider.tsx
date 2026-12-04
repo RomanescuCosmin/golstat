@@ -41,7 +41,7 @@ export function PragSlider({ prag, onSchimba }: { prag: number; onSchimba: (v: n
             aria-pressed={p === prag}
             onClick={() => onSchimba(p)}
             className={`flex-1 rounded-lg py-1.5 text-xs font-bold tabular-nums transition ${
-              p === prag ? 'bg-piata text-white' : 'bg-bg text-ink2 hover:text-ink'
+              p === prag ? 'bg-piata text-onprimary' : 'bg-bg text-ink2 hover:text-ink'
             }`}
           >
             {p}%

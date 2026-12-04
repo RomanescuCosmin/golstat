@@ -23,8 +23,6 @@ import ro.golstat.api.repository.InjuryRepository;
 import ro.golstat.api.repository.PlayerRepository;
 import ro.golstat.api.stats.CountLeagueAverageService;
 import ro.golstat.api.stats.FerestreBatchService;
-import ro.golstat.api.stats.ForteAdversariService;
-import ro.golstat.api.stats.LeagueAverageService;
 import ro.golstat.api.stats.MatchHistoryService;
 import ro.golstat.api.stats.RefereeService;
 import ro.golstat.api.stats.StatsHistoryService;
@@ -92,9 +90,8 @@ class PieteZileServiceTest {
         assertEquals(s.gg().probabilitate(), cota(meci, CodPiata.GG, null).probabilitate(),
                 "GG trebuie sa fie identic cu pagina de meci");
         assertEquals(1 - s.gg().probabilitate(), cota(meci, CodPiata.NG, null).probabilitate());
-        assertEquals(s.egaluri().egalPauza(), cota(meci, CodPiata.EGAL_PAUZA, null).probabilitate());
-        assertEquals(s.egaluri().egalFinal(), cota(meci, CodPiata.EGAL_FINAL, null).probabilitate(),
-                "egalul final depinde de P(egal) din modelul de goluri — cel mai fragil punct");
+        assertEquals(s.egaluri().pauzaSauFinal(), cota(meci, CodPiata.PAUZA_SAU_FINAL_EGAL, null).probabilitate(),
+                "pauza sau final egal depinde de λ-ul meciului impartit pe reprize");
     }
 
     @Test
@@ -107,8 +104,10 @@ class PieteZileServiceTest {
         verificaLinii(meci, CodPiata.FAULTURI_PESTE, s.faulturi(), false);
         verificaLinii(meci, CodPiata.CARTONASE_PESTE, s.cartonase(), false);
         assertEquals(s.gg().probabilitate(), cota(meci, CodPiata.GG, null).probabilitate());
-        assertNotEquals(cota(primulMeci(piete.piete(3)), CodPiata.CORNERE_PESTE, 9.5).probabilitate(),
-                cota(meci, CodPiata.CORNERE_PESTE, 9.5).probabilitate(),
+        // pe cornerele echipei (multiplicativ): totalul aditiv depinde doar de totalurile din ferestre, iar in
+        // datele de test totalurile acasa si in deplasare coincid
+        assertNotEquals(cota(primulMeci(piete.piete(3)), CodPiata.CORNERE_GAZDE_PESTE, 3.5).probabilitate(),
+                cota(meci, CodPiata.CORNERE_GAZDE_PESTE, 3.5).probabilitate(),
                 "fara regula acasa/deplasare intra si meciurile de pe celalalt teren");
     }
 
@@ -442,14 +441,13 @@ class PieteZileServiceTest {
         return s;
     }
 
-    private static PieteZileService piete(DateDeTest date) {
+    static PieteZileService piete(DateDeTest date) {
         return new PieteZileService(date.fixtures, date.teams, date.leagues, date.teamStats,
                 new FerestreBatchService(date.fixtures, date.teamStats, date.standings, date.halfStats),
-                new LeagueAverageService(date.fixtures), new CountLeagueAverageService(date.teamStats, date.halfStats),
-                new ForteAdversariService(date.fixtures));
+                new CountLeagueAverageService(date.teamStats, date.halfStats));
     }
 
-    private static MatchPreviewService preview(DateDeTest date) {
+    static MatchPreviewService preview(DateDeTest date) {
         MatchHistoryService history = new MatchHistoryService(date.fixtures, date.standings);
         FixtureLineupRepository lineups = mock(FixtureLineupRepository.class);
         FixtureLineupPlayerRepository lineupPlayers = mock(FixtureLineupPlayerRepository.class);
@@ -461,13 +459,12 @@ class PieteZileServiceTest {
         when(players.findAllById(any())).thenReturn(List.of());
 
         return new MatchPreviewService(
-                new PredictionService(date.fixtures, date.teams, history, new LeagueAverageService(date.fixtures),
-                        new ForteAdversariService(date.fixtures)),
+                new PredictionService(date.fixtures, date.teams, history),
                 date.fixtures, history, new StatsHistoryService(date.fixtures, date.teamStats, date.halfStats),
-                new CountLeagueAverageService(date.teamStats, date.halfStats), new LeagueAverageService(date.fixtures),
+                new CountLeagueAverageService(date.teamStats, date.halfStats),
                 new RefereeService(date.teamStats), date.teams,
                 lineups, lineupPlayers, injuries, players, date.teamStats,
-                mock(FixtureEventRepository.class), date.halfStats, new ForteAdversariService(date.fixtures));
+                mock(FixtureEventRepository.class), date.halfStats);
     }
 
     // --- ajutoare de aserție ---

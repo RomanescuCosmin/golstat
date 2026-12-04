@@ -43,7 +43,7 @@ export function HeaderScor({ meci, live }: HeaderScorProps) {
 
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6">
         <Link to={`/echipa/${gazde.id}`} className="flex min-w-0 flex-col items-center gap-2 transition hover:opacity-80">
-          <TeamLogo nume={gazde.nume} logo={gazde.logo} size={64} />
+          <TeamLogo nume={gazde.nume} logo={gazde.logo} size={64} className="h-[72px] w-[72px] rounded-2xl border border-line bg-card2 p-2" />
           <span className="max-w-full truncate text-center text-base font-bold text-ink sm:text-lg">
             {numeEchipa(gazde)}
           </span>
@@ -65,7 +65,7 @@ export function HeaderScor({ meci, live }: HeaderScorProps) {
         </div>
 
         <Link to={`/echipa/${oaspeti.id}`} className="flex min-w-0 flex-col items-center gap-2 transition hover:opacity-80">
-          <TeamLogo nume={oaspeti.nume} logo={oaspeti.logo} size={64} />
+          <TeamLogo nume={oaspeti.nume} logo={oaspeti.logo} size={64} className="h-[72px] w-[72px] rounded-2xl border border-line bg-card2 p-2" />
           <span className="max-w-full truncate text-center text-base font-bold text-ink sm:text-lg">
             {numeEchipa(oaspeti)}
           </span>

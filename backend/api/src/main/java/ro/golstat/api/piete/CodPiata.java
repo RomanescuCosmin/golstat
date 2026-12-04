@@ -6,7 +6,7 @@ package ro.golstat.api.piete;
  * categoriile de domeniu ale colectorului.
  *
  * <p>{@code areLinie} = piata se exprima pe o linie x.5 (peste 2.5 goluri); restul sunt piete
- * binare (GG, egal la pauza).
+ * binare (GG, pauza sau final egal).
  */
 public enum CodPiata {
 
@@ -29,8 +29,7 @@ public enum CodPiata {
     CORNERE_REPRIZA2_SUB(true),
     GOLURI_REPRIZA1_PESTE(true),
     GOLURI_REPRIZA2_PESTE(true),
-    EGAL_PAUZA(false),
-    EGAL_FINAL(false);
+    PAUZA_SAU_FINAL_EGAL(false);
 
     private final boolean areLinie;
 

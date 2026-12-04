@@ -47,7 +47,7 @@ export function CardCompetitie({ liga }: { liga: LigaZi }) {
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="truncate text-sm font-extrabold text-ink">{nume}</p>
+            <p className="truncate text-[13px] font-extrabold uppercase tracking-wide text-ink">{nume}</p>
             {areLive && (
               <span className="flex items-center gap-1 rounded-full bg-accent/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-accent">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
@@ -68,8 +68,8 @@ export function CardCompetitie({ liga }: { liga: LigaZi }) {
       </button>
 
       {deschis && (
-        <div className="border-t border-line p-1.5 sm:p-2">
-          <div className="divide-y divide-line/60 sm:space-y-0.5 sm:divide-y-0">
+        <div className="border-t border-line px-1.5 pb-1.5">
+          <div className="divide-y divide-line/60">
             {vizibile.map((meci) => (
               <RandMeciPremium key={meci.fixtureId} meci={meci} liga={{ leagueId: liga.leagueId, nume }} />
             ))}

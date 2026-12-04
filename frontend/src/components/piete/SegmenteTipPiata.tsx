@@ -23,7 +23,7 @@ export function SegmenteTipPiata({
             aria-selected={selectat}
             onClick={() => onSchimba(piata.grup)}
             className={`flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${
-              selectat ? 'bg-piata text-white' : 'text-ink2 hover:bg-bg hover:text-ink'
+              selectat ? 'bg-piata text-onprimary' : 'text-ink2 hover:bg-bg hover:text-ink'
             }`}
           >
             <span aria-hidden="true" className="w-5 shrink-0 text-center">{piata.icona}</span>

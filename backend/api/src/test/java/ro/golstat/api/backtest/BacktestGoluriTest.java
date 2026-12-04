@@ -131,7 +131,7 @@ class BacktestGoluriTest {
         // {λ gazde, λ oaspeti, rho}
         Map<String, double[]> variante = new LinkedHashMap<>();
         MatchPrediction actual = MatchGoalModel.predict(new MatchContext(
-                GoalForm.of(samples(gLoc)), GoalForm.of(samples(oLoc)), mg, mo));
+                GoalForm.of(samples(gLoc)), GoalForm.of(samples(oLoc))));
         // MatchGoalModel nu foloseste media ligii cand ferestrele au meciuri → identic cu B
         variante.put("A MatchGoalModel (productie)", new double[]{actual.lambdaGazde(), actual.lambdaOaspeti(), RHO});
         variante.put("B doar echipele", cuRho(doarEchipele(gLoc, oLoc, false, false, forte, medie), RHO));

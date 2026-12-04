@@ -5,14 +5,13 @@ import ro.golstat.api.entity.Fixture;
 import ro.golstat.api.entity.Team;
 import ro.golstat.api.repository.FixtureRepository;
 import ro.golstat.api.repository.TeamRepository;
-import ro.golstat.api.stats.LeagueAverageService;
 import ro.golstat.api.stats.LeagueAverages;
-import ro.golstat.api.stats.ForteAdversariService;
 import ro.golstat.api.stats.MatchHistoryService;
 import ro.golstat.common.GolstatConstants;
 import ro.golstat.stats.form.MatchWindow;
 import ro.golstat.stats.goals.ForteAdversari;
 import ro.golstat.stats.goals.GoalForm;
+import ro.golstat.stats.goals.HalfMarkets;
 import ro.golstat.stats.match.MatchContext;
 import ro.golstat.stats.match.MatchGoalModel;
 import ro.golstat.stats.model.MatchLocation;
@@ -21,7 +20,6 @@ import ro.golstat.stats.model.MatchSample;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,12 +30,12 @@ import java.util.stream.Stream;
 
 /**
  * Produce predictia unui meci viitor ({@code NS}) sau terminat ({@code FT}/{@code AET}/{@code PEN}):
- * construieste forma celor doua echipe ({@link MatchHistoryService}) + media ligii
- * ({@link LeagueAverageService}), le duce in {@link MatchGoalModel} si mapeaza rezultatul in DTO. La
+ * construieste forma celor doua echipe ({@link MatchHistoryService}; fara media ligii), o duce in
+ * {@link MatchGoalModel} si mapeaza rezultatul in DTO. La
  * meciuri terminate mapper-ul ataseaza si scorul real, pentru validarea predictiei.
  *
  * <p>Forma: gazdele pe ultimele {@value #WINDOW} meciuri de ACASA, oaspetii pe ultimele {@value #WINDOW} din
- * DEPLASARE (regula de la inceputul proiectului); esantionul mic e tratat de shrinkage-ul din motor.
+ * DEPLASARE (regula de la inceputul proiectului).
  */
 @Service
 public class PredictionService {
@@ -50,16 +48,11 @@ public class PredictionService {
     private final FixtureRepository fixtures;
     private final TeamRepository teams;
     private final MatchHistoryService history;
-    private final LeagueAverageService leagueAverages;
-    private final ForteAdversariService forteAdversari;
 
-    public PredictionService(FixtureRepository fixtures, TeamRepository teams, MatchHistoryService history,
-                             LeagueAverageService leagueAverages, ForteAdversariService forteAdversari) {
-        this.forteAdversari = forteAdversari;
+    public PredictionService(FixtureRepository fixtures, TeamRepository teams, MatchHistoryService history) {
         this.fixtures = fixtures;
         this.teams = teams;
         this.history = history;
-        this.leagueAverages = leagueAverages;
     }
 
     /**
@@ -97,13 +90,11 @@ public class PredictionService {
     /**
      * 1X2 (+ goluri) pentru o LISTA de meciuri, orice status — pentru vederea grupata pe zi.
      * Optimizat sa fie ieftin pe o zi intreaga: istoric FARA rang (evita N+1-ul pe {@code standings},
-     * rangul nu intra in modelul 1X2) si media ligii cache-uita per {@code (liga, sezon)}. Meciurile
+     * rangul nu intra in modelul 1X2). Meciurile
      * fara echipe/kickoff/liga/sezon se sar. {@code echipe} = harta partajata de la apelant (fara N+1 de echipe).
      */
     public Map<Long, PredictieMeciDto> predictBatch(List<Fixture> fixturi, Map<Long, Team> echipe) {
-        Map<String, LeagueAverages> avgCache = new HashMap<>();
         Map<Long, List<MatchSample>[]> istorice = new HashMap<>();
-        OffsetDateTime primul = null;
         for (Fixture f : fixturi) {
             if (f.getHomeTeamId() == null || f.getAwayTeamId() == null || f.getKickoff() == null
                     || f.getLeagueId() == null || f.getSeasonYear() == null) {
@@ -114,11 +105,7 @@ public class PredictionService {
                     history.lastMatchesNoRank(f.getHomeTeamId(), f.getKickoff(), HISTORY_FETCH),
                     history.lastMatchesNoRank(f.getAwayTeamId(), f.getKickoff(), HISTORY_FETCH)};
             istorice.put(f.getId(), perechi);
-            primul = primul == null || f.getKickoff().isBefore(primul) ? f.getKickoff() : primul;
         }
-        // o singura citire a fortei adversarilor pentru tot lotul, taiata la primul kickoff (fara viitor)
-        ForteAdversari forte = forteAdversari.pentru(istorice.values().stream()
-                .flatMap(Arrays::stream).toList(), primul);
         Map<Long, PredictieMeciDto> out = new HashMap<>();
         for (Fixture f : fixturi) {
             List<MatchSample>[] perechi = istorice.get(f.getId());
@@ -127,10 +114,7 @@ public class PredictionService {
             }
             List<MatchSample> home = perechi[0];
             List<MatchSample> away = perechi[1];
-            LeagueAverages avg = avgCache.computeIfAbsent(
-                    f.getLeagueId() + ":" + f.getSeasonYear() + ":" + f.getKickoff().toInstant(),
-                    k -> leagueAverages.averages(f.getLeagueId(), f.getSeasonYear(), f.getKickoff()));
-            MatchContext ctx = buildContext(home, away, avg, forte);
+            MatchContext ctx = buildContext(home, away, false);
             out.put(f.getId(), PredictieMeciMapper.toDto(f, MatchGoalModel.predict(ctx),
                     echipe.get(f.getHomeTeamId()), echipe.get(f.getAwayTeamId())));
         }
@@ -150,35 +134,45 @@ public class PredictionService {
     private PredictieMeciDto predictFixture(Fixture f, Map<Long, Team> echipe) {
         List<MatchSample> homeHistory = history.lastMatches(f.getHomeTeamId(), f.getKickoff(), HISTORY_FETCH);
         List<MatchSample> awayHistory = history.lastMatches(f.getAwayTeamId(), f.getKickoff(), HISTORY_FETCH);
-        LeagueAverages avg = leagueAverages.averages(f.getLeagueId(), f.getSeasonYear(), f.getKickoff());
-        MatchContext ctx = buildContext(homeHistory, awayHistory, avg,
-                forteAdversari.pentru(List.of(homeHistory, awayHistory), f.getKickoff()));
+        MatchContext ctx = buildContext(homeHistory, awayHistory, false);
         return PredictieMeciMapper.toDto(f, MatchGoalModel.predict(ctx),
                 echipe.get(f.getHomeTeamId()), echipe.get(f.getAwayTeamId()));
     }
 
-    /** Public: si lista pe zile ({@code PieteZileService}) il construieste, din istoricul deja incarcat. */
-    public static MatchContext buildContext(List<MatchSample> homeHistory, List<MatchSample> awayHistory,
-                                            LeagueAverages avg) {
-        return buildContext(homeHistory, awayHistory, avg, ForteAdversari.fara());
-    }
-
-    /** Cu golurile din ferestre cantarite dupa forta adversarilor (varianta aleasa de utilizator). */
-    public static MatchContext buildContext(List<MatchSample> homeHistory, List<MatchSample> awayHistory,
-                                            LeagueAverages avg, ForteAdversari forte) {
-        return buildContext(homeHistory, awayHistory, avg, forte, false);
-    }
-
     /**
-     * {@code faraLocatie}: ultimele meciuri ale fiecarei echipe indiferent de teren, iar media ligii
-     * fara avantajul gazdelor (modul „Toate meciurile").
+     * Forma celor doua echipe si ponderea golurilor din prima repriza in meciurile lor. Public: si lista pe zile
+     * ({@code PieteZileService}) il construieste, din istoricul deja incarcat. {@code faraLocatie}: ultimele
+     * meciuri ale fiecarei echipe indiferent de teren (modul „Toate meciurile").
      */
     public static MatchContext buildContext(List<MatchSample> homeHistory, List<MatchSample> awayHistory,
+                                            boolean faraLocatie) {
+        List<MatchSample> gazde = MatchWindow.lastN(homeHistory, WINDOW, faraLocatie ? null : MatchLocation.HOME);
+        List<MatchSample> oaspeti = MatchWindow.lastN(awayHistory, WINDOW, faraLocatie ? null : MatchLocation.AWAY);
+        return new MatchContext(GoalForm.of(gazde), GoalForm.of(oaspeti),
+                HalfMarkets.pondereRepriza1Echipe(gazde, oaspeti));
+    }
+
+    /** Media ligii nu mai intra in model (2026-12-01); {@code avg} ramane doar pentru backtest-urile vechi. */
+    public static MatchContext buildContext(List<MatchSample> homeHistory, List<MatchSample> awayHistory,
+                                            LeagueAverages avg) {
+        return buildContext(homeHistory, awayHistory, false);
+    }
+
+    /** Ca {@link #buildContext(List, List, boolean)}; {@code avg} si {@code forte} sunt ignorate (backtest-uri). */
+    public static MatchContext buildContext(List<MatchSample> homeHistory, List<MatchSample> awayHistory,
+                                            LeagueAverages avg, ForteAdversari forte) {
+        return buildContext(homeHistory, awayHistory, false);
+    }
+
+    /** Ca {@link #buildContext(List, List, boolean)}; {@code avg} si {@code forte} sunt ignorate (backtest-uri). */
+    public static MatchContext buildContext(List<MatchSample> homeHistory, List<MatchSample> awayHistory,
                                             LeagueAverages avg, ForteAdversari forte, boolean faraLocatie) {
-        double neutru = (avg.mediaLigaGazde() + avg.mediaLigaOaspeti()) / 2;
-        return new MatchContext(
-                GoalForm.of(MatchWindow.lastN(homeHistory, WINDOW, faraLocatie ? null : MatchLocation.HOME), forte),
-                GoalForm.of(MatchWindow.lastN(awayHistory, WINDOW, faraLocatie ? null : MatchLocation.AWAY), forte),
-                faraLocatie ? neutru : avg.mediaLigaGazde(), faraLocatie ? neutru : avg.mediaLigaOaspeti());
+        return buildContext(homeHistory, awayHistory, faraLocatie);
+    }
+
+    /** Ca {@link #buildContext(List, List, boolean)}; {@code avg} e ignorat (backtest-uri). */
+    public static MatchContext buildContext(List<MatchSample> homeHistory, List<MatchSample> awayHistory,
+                                            LeagueAverages avg, boolean faraLocatie) {
+        return buildContext(homeHistory, awayHistory, faraLocatie);
     }
 }

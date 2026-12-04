@@ -181,10 +181,7 @@ export const PIETE: DefinitiePiata[] = [
     grup: 'egaluri',
     eticheta: 'Egaluri',
     icona: '➕',
-    optiuni: [
-      { cod: 'EGAL_FINAL', eticheta: 'Egal la final' },
-      { cod: 'EGAL_PAUZA', eticheta: 'Egal la pauză' },
-    ],
+    optiuni: [{ cod: 'PAUZA_SAU_FINAL_EGAL', eticheta: 'Pauză sau final egal' }],
     linii: [],
   },
 ];

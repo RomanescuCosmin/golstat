@@ -47,21 +47,21 @@ export function RandMeciPremium({
       : '–';
 
   return (
-    <div className="group relative px-2 py-3 transition hover:bg-bg sm:rounded-2xl sm:px-3 sm:py-2.5">
-      <div className="flex items-center gap-2 sm:gap-3">
+    <div className="group relative px-2 py-3 transition hover:bg-bg">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={comutaMeci}
           aria-label={meciFavorit ? 'Scoate meciul din favorite' : 'Adaugă meciul la favorite'}
           aria-pressed={meciFavorit}
           title={meciFavorit ? 'Scoate din favorite' : 'Adaugă la favorite (sunet la gol)'}
-          className={`-m-1.5 shrink-0 p-1.5 transition sm:-ml-1 sm:p-0 sm:m-0 ${meciFavorit ? 'text-accent' : 'text-ink2/40 hover:text-accent'}`}
+          className={`-m-1.5 shrink-0 p-1.5 transition ${meciFavorit ? 'text-accent' : 'text-ink2/40 hover:text-accent'}`}
         >
           <IconStar width={17} height={17} fill={meciFavorit ? 'currentColor' : 'none'} />
         </button>
 
         {/* coloana temporala */}
-        <div className="flex w-12 shrink-0 flex-col items-center gap-1 sm:w-14">
+        <div className="flex w-12 shrink-0 flex-col items-center gap-1">
           {meci.inDesfasurare ? (
             <Badge variant="live">{minutText(meci)}</Badge>
           ) : meci.terminat ? (
@@ -72,30 +72,30 @@ export function RandMeciPremium({
         </div>
 
         {/* echipe + scor */}
-        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 gap-y-1.5 border-l border-line/70 pl-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:grid-rows-1 sm:gap-3 sm:border-0 sm:pl-0">
-          <div className="col-start-1 row-start-1 flex min-w-0 flex-row-reverse items-center justify-end gap-2 sm:flex-row">
+        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 gap-y-1.5 border-l border-line/70 pl-3">
+          <div className="col-start-1 row-start-1 flex min-w-0 flex-row-reverse items-center justify-end gap-2">
             <SteaFavorit echipa={meci.gazde} este={fav.este(meci.gazde.id)} onComuta={() => fav.comuta(meci.gazde)} />
-            <NumeEchipa echipa={meci.gazde} aliniere="dreapta" onOpen={() => navigate(`/echipa/${meci.gazde.id}`)} />
+            <NumeEchipa echipa={meci.gazde} onOpen={() => navigate(`/echipa/${meci.gazde.id}`)} />
             <TeamLogo nume={meci.gazde.nume} logo={meci.gazde.logo} size={22} />
           </div>
 
           <span
-            className={`col-start-2 row-span-2 row-start-1 rounded-lg bg-bg/70 px-2 py-1 text-center text-[15px] font-bold tabular-nums sm:row-span-1 sm:bg-transparent sm:py-0 ${
+            className={`col-start-2 row-span-2 row-start-1 rounded-lg bg-bg/70 px-2 py-1 text-center text-[15px] font-bold tabular-nums ${
               meci.inDesfasurare ? 'text-accent' : meci.terminat ? 'text-ink' : 'text-ink2'
             }`}
           >
             {scor}
           </span>
 
-          <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-2 sm:col-start-3 sm:row-start-1">
+          <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-2">
             <TeamLogo nume={meci.oaspeti.nume} logo={meci.oaspeti.logo} size={22} />
-            <NumeEchipa echipa={meci.oaspeti} aliniere="stanga" onOpen={() => navigate(`/echipa/${meci.oaspeti.id}`)} />
+            <NumeEchipa echipa={meci.oaspeti} onOpen={() => navigate(`/echipa/${meci.oaspeti.id}`)} />
             <SteaFavorit echipa={meci.oaspeti} este={fav.este(meci.oaspeti.id)} onComuta={() => fav.comuta(meci.oaspeti)} />
           </div>
         </div>
 
         {/* actiuni */}
-        <div className="flex shrink-0 flex-col items-center sm:flex-row sm:gap-1">
+        <div className="flex shrink-0 flex-col items-center">
           <BtnActiune
             titlu="Statistici"
             onClick={() => navigate(`/meci/${meci.fixtureId}/centru`)}
@@ -110,7 +110,7 @@ export function RandMeciPremium({
       </div>
 
       {meci.predictie && (
-        <div className="mt-2.5 px-1 sm:mt-2 sm:pl-20">
+        <div className="mt-2.5 px-1">
           <BaraProbabilitate predictie={meci.predictie} />
         </div>
       )}
@@ -120,20 +120,16 @@ export function RandMeciPremium({
 
 function NumeEchipa({
   echipa,
-  aliniere,
   onOpen,
 }: {
   echipa: EchipaDto;
-  aliniere: 'stanga' | 'dreapta';
   onOpen: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onOpen}
-      className={`min-w-0 truncate text-left text-sm font-semibold text-ink transition hover:text-primary ${
-        aliniere === 'dreapta' ? 'sm:text-right' : ''
-      }`}
+      className="min-w-0 truncate text-left text-sm font-semibold text-ink transition hover:text-primary"
     >
       {numeEchipa(echipa)}
     </button>
@@ -163,7 +159,7 @@ function BtnActiune({ titlu, onClick, icon }: { titlu: string; onClick: () => vo
       onClick={onClick}
       title={titlu}
       aria-label={titlu}
-      className="flex h-9 w-9 items-center justify-center rounded-full text-ink2 transition hover:bg-primary/10 hover:text-primary active:scale-95 sm:h-8 sm:w-8"
+      className="flex h-9 w-9 items-center justify-center rounded-full text-ink2 transition hover:bg-primary/10 hover:text-primary active:scale-95"
     >
       {icon}
     </button>

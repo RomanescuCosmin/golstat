@@ -1,4 +1,4 @@
-import type { ClasamentDetaliat, MeciCentral, MeciLive, PaginaCompetitie, PaginaEchipa, PaginaJucator, PieteZile, PredictieMeciDto, PrevizualizareMeciDto, Program, ProgramZiGrupat, RezultatCautare, StatisticiLiga } from './types';
+import type { ClasamentDetaliat, JucatorSezon, MeciCentral, MeciForma, MeciLive, MeciScurt, PaginaCompetitie, PaginaEchipa, PaginaJucator, PieteZile, PredictieMeciDto, PrevizualizareMeciDto, Program, ProgramZiGrupat, RezultatCautare, StatisticiJucatoriDto, StatisticiLiga } from './types';
 
 const BASE = '/api';
 
@@ -153,7 +153,10 @@ export function getPredictiiZi(leagueId: number, data: string): Promise<Predicti
 export type FiltruCompetitie = 'toate' | 'curenta';
 
 /** Previzualizarea completa a unui meci viitor. */
-/** `separat` = regula acasă/deplasare (implicit); `toate` = ultimele meciuri indiferent de teren. */
+/**
+ * `separat` = model acasă/deplasare, numărătoarea pe GA + OD (implicit); `toate` = model general,
+ * numărătoarea pe GT + OT.
+ */
 export type FiltruLocatie = 'separat' | 'toate';
 
 export function getPrevizualizare(
@@ -163,10 +166,23 @@ export function getPrevizualizare(
 ): Promise<PrevizualizareMeciDto> {
   const parametri = new URLSearchParams();
   if (competitie === 'curenta') parametri.set('competitie', 'curenta');
-  if (locatie === 'toate') parametri.set('locatie', 'toate');
+  if (locatie !== 'separat') parametri.set('locatie', locatie);
   const query = parametri.toString();
   const sufix = query ? `?${query}` : '';
   return request<PrevizualizareMeciDto>(`/v1/predictii/meciuri/${fixtureId}/previzualizare${sufix}`);
+}
+
+/** Șuturi pe poartă și faulturi pe jucător, pentru ambele echipe ale meciului. */
+export function getStatisticiJucatori(
+  fixtureId: number,
+  competitie: FiltruCompetitie = 'toate',
+  locatie: FiltruLocatie = 'separat',
+): Promise<StatisticiJucatoriDto> {
+  const parametri = new URLSearchParams();
+  if (competitie === 'curenta') parametri.set('competitie', 'curenta');
+  if (locatie !== 'separat') parametri.set('locatie', locatie);
+  const query = parametri.toString();
+  return request<StatisticiJucatoriDto>(`/v1/predictii/meciuri/${fixtureId}/jucatori${query ? `?${query}` : ''}`);
 }
 
 /** Programul meciurilor viitoare (toate competitiile) pe urmatoarele `zile` (1..14), grupat pe zi/liga. */
@@ -202,6 +218,21 @@ export function getEchipa(teamId: number, leagueId?: number, sezon?: number): Pr
   if (sezon != null) params.set('sezon', String(sezon));
   const qs = params.toString();
   return request<PaginaEchipa>(`/v1/echipe/${teamId}${qs ? `?${qs}` : ''}`);
+}
+
+/** Toate rezultatele echipei din sezon (implicit sezonul ultimului meci). */
+export function getRezultateEchipa(teamId: number, sezon?: number): Promise<MeciForma[]> {
+  return request<MeciForma[]>(`/v1/echipe/${teamId}/rezultate${sezon != null ? `?sezon=${sezon}` : ''}`);
+}
+
+/** Meciurile programate ale echipei. */
+export function getUrmatoareEchipa(teamId: number): Promise<MeciScurt[]> {
+  return request<MeciScurt[]>(`/v1/echipe/${teamId}/urmatoare`);
+}
+
+/** Lotul echipei cu totalurile pe sezon. */
+export function getJucatoriEchipa(teamId: number, sezon?: number): Promise<JucatorSezon[]> {
+  return request<JucatorSezon[]>(`/v1/echipe/${teamId}/jucatori${sezon != null ? `?sezon=${sezon}` : ''}`);
 }
 
 /** Pagina unei competiții: clasament, golgheteri/pasatori, rezultate, program. `sezon` opțional (default = ultimul jucat). */
@@ -240,7 +271,7 @@ export function getPieteZile(
 ): Promise<PieteZile> {
   const params = new URLSearchParams({ zile: String(zile) });
   if (competitie === 'curenta') params.set('competitie', 'curenta');
-  if (locatie === 'toate') params.set('locatie', 'toate');
+  if (locatie !== 'separat') params.set('locatie', locatie);
   if (perioada) {
     params.set('de', perioada.de);
     params.set('pana', perioada.pana);

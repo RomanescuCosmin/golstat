@@ -7,6 +7,7 @@ import ro.golstat.common.GolstatConstants;
 import ro.golstat.common.dto.FixtureDto;
 import ro.golstat.common.dto.FixtureEventDto;
 import ro.golstat.common.dto.FixtureLineupDto;
+import ro.golstat.common.dto.FixturePlayerStatsDto;
 import ro.golstat.common.dto.FixtureTeamStatsDto;
 
 import java.util.List;
@@ -15,7 +16,7 @@ import java.util.List;
  * Datele finale ale unui meci terminat, o singura data: statisticile (cu reprizele, din acelasi raspuns),
  * incidentele (goluri, cartonase) si formatiile. Fara ele meciul ar intra in ferestrele de forma fara
  * cornere / cartonase. Folosit de bucla live (la fluier) si de actualizarea zilnica (meciuri ratate).
- * ~3 requesturi per meci. Bean declarat in {@link LiveCollectorConfig}, langa furnizor.
+ * ~4 requesturi per meci (cu statisticile individuale). Bean declarat in {@link LiveCollectorConfig}, langa furnizor.
  */
 public class FinalizareMeci {
 
@@ -50,6 +51,11 @@ public class FinalizareMeci {
         List<FixtureLineupDto> formatii = provider.fixtureLineups(f.id());
         if (!formatii.isEmpty()) {
             ingest.ingestFixtureLineups(formatii);
+        }
+        // dupa formatii: de acolo se iau numele jucatorilor
+        List<FixturePlayerStatsDto> jucatori = provider.fixturePlayerStatistics(f.id());
+        if (!jucatori.isEmpty()) {
+            ingest.ingestFixturePlayerStats(jucatori);
         }
     }
 }
