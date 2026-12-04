@@ -932,3 +932,43 @@ export interface GrupaClasamentDetaliat {
 export interface ClasamentDetaliat {
   grupe: GrupaClasamentDetaliat[];
 }
+
+/** Șuturile pe poartă și faulturile unui jucător pe ultimele meciuri jucate (orice competiție). */
+export interface JucatorStatDto {
+  playerId: number;
+  nume: string | null;
+  /** „G" / „D" / „M" / „F", din formație. */
+  pozitie: string | null;
+  titular: boolean;
+  meciuri: number;
+  minuteMedii: number;
+  suturiPoartaMedie: number;
+  cuSutPePoarta: number;
+  faulturiMedie: number;
+  cuFault: number;
+  cuDouaFaulturi: number;
+}
+
+export interface StatisticiJucatoriDto {
+  gazde: JucatorStatDto[];
+  oaspeti: JucatorStatDto[];
+  fereastra: number;
+}
+
+/** Un jucător din lotul echipei cu totalurile pe sezon (toate competițiile). */
+export interface JucatorSezon {
+  playerId: number;
+  nume: string | null;
+  foto: string | null;
+  pozitie: string | null;
+  meciuri: number;
+  minute: number;
+  goluri: number;
+  paseDecisive: number;
+  suturiPoarta: number;
+  suturiPoartaPeMeci: number;
+  faulturi: number;
+  faulturiPeMeci: number;
+  galbene: number;
+  rosii: number;
+}

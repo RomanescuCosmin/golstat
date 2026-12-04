@@ -27,6 +27,7 @@ import { Taburi, type Tab } from '../ui/Taburi';
 import { TeamLogo } from '../ui/TeamLogo';
 import { IntervalGoluri } from './IntervalGoluri';
 import { RandMeciForma } from './RandMeciForma';
+import { StatisticiJucatori } from './StatisticiJucatori';
 
 /**
  * Secțiunea „Statistici" a meciului, pe modelul aplicațiilor de statistici pe mobil: un ecran de
@@ -59,6 +60,7 @@ const TABURI: Tab[] = [
   { id: 'cornere', eticheta: 'Cornere' },
   { id: 'cartonase', eticheta: 'Cartonașe' },
   { id: 'altele', eticheta: 'Egaluri, faulturi & șuturi' },
+  { id: 'jucatori', eticheta: 'Șuturi/faulturi jucători' },
 ];
 
 /** Sub atâtea meciuri în spate, cifra e doar orientativă. */
@@ -558,6 +560,8 @@ interface SectiuneStatisticiProps {
   piataInitiala?: string | null;
   /** Numărătorile reale ale piețelor (competiția și sezonul meciului). */
   numaratoare?: NumaratoarePiataDto[];
+  /** Id-ul meciului: fără el sub-tabul jucătorilor nu apare. */
+  fixtureId?: number;
 }
 
 export function SectiuneStatistici({
@@ -573,6 +577,7 @@ export function SectiuneStatistici({
   onLocatie,
   piataInitiala,
   numaratoare,
+  fixtureId,
 }: SectiuneStatisticiProps) {
   const echipe: Echipe = { gazde, oaspeti };
   const r = s.rezultat;
@@ -682,6 +687,9 @@ export function SectiuneStatistici({
               totalReal={r?.totalSuturiPePoarta} />
           </div>
         );
+      case 'jucatori':
+        return fixtureId != null ? <StatisticiJucatori fixtureId={fixtureId} gazde={gazde} oaspeti={oaspeti}
+          competitie={competitie} locatie={locatie} /> : null;
       default:
         return <Comparatie s={s} echipe={echipe} formaGazde={formaGazde} formaOaspeti={formaOaspeti} />;
     }
@@ -698,7 +706,7 @@ export function SectiuneStatistici({
           {onCompetitie && <ComutatorCompetitie valoare={competitie} onSchimba={onCompetitie} />}
         </div>
       </div>
-      <Taburi taburi={TABURI} activ={tab} onSchimba={setTab} className="mb-4" />
+      <Taburi taburi={fixtureId != null ? TABURI : TABURI.filter((t) => t.id !== 'jucatori')} activ={tab} onSchimba={setTab} className="mb-4" />
       <div key={tab} className="animate-fade-in space-y-4">
         {continut()}
       </div>
@@ -708,7 +716,7 @@ export function SectiuneStatistici({
           : `Ultimele 7 meciuri: ${numeEchipa(gazde)} acasă, ${numeEchipa(oaspeti)} în deplasare`}
         {competitie === 'curenta' ? ', doar din competiția și sezonul acestui meci' : ''}. Procentul e șansa calculată pentru
         acest meci. „4/7" = în câte meciuri s-a întâmplat. „19/24" de lângă procent = numărătoarea reală pe ultimele 7
-        meciuri din competiția și sezonul meciului: gazdele acasă și în toate, oaspeții în deplasare și în toate.
+        meciuri din competiția și sezonul meciului (la cupele naționale, din toate competițiile): gazdele acasă și în toate, oaspeții în deplasare și în toate.
       </p>
     </section>
     </Numaratori.Provider>

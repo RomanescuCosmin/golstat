@@ -278,4 +278,28 @@ class BzzoiroMapperTest {
         assertTrue(BzzoiroMapper.toStandings(json("{'standings':[]}"), 39L, 2026).isEmpty());
         assertTrue(BzzoiroMapper.toStandings(json("{'grouped':true,'groups':{}}"), 39L, 2026).isEmpty());
     }
+
+    @Test
+    void statisticiJucatori_mapateSiRezerveleNefolositeSarite() throws Exception {
+        List<ro.golstat.common.dto.FixturePlayerStatsDto> s = BzzoiroMapper.toPlayerStats(json("""
+                {'event_id':209664,'count':2,'player_stats':[
+                 {'player_id':829,'team_id':6,'minutes_played':90,'rating':7.1,'goals':1,'goal_assist':0,
+                  'total_shots':3,'shots_on_target':2,'fouls':2,'was_fouled':1,'yellow_card':1,'red_card':0},
+                 {'player_id':830,'team_id':6,'minutes_played':0,'shots_on_target':0,'fouls':0}]}
+                """), 209664L);
+
+        assertEquals(1, s.size());
+        var j = s.get(0);
+        assertEquals(209664L, j.fixtureId());
+        assertEquals(6L, j.teamId());
+        assertEquals(829L, j.playerId());
+        assertNull(j.playerName());
+        assertEquals(90, j.minutes());
+        assertEquals(2, j.shotsOn());
+        assertEquals(3, j.shotsTotal());
+        assertEquals(2, j.foulsCommitted());
+        assertEquals(1, j.foulsDrawn());
+        assertEquals(1, j.goalsTotal());
+        assertEquals(1, j.cardsYellow());
+    }
 }

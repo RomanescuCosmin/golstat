@@ -36,6 +36,7 @@ class MatchPreviewControllerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean MatchPreviewService preview;
+    @MockitoBean StatisticiJucatoriService jucatori;
 
     private static PrevizualizareMeciDto sampleDto() {
         EchipaDto gazde = new EchipaDto(10L, "FC Gazde", "http://logo/10.png");

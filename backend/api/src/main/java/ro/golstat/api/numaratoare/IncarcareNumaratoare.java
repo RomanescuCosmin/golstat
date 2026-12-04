@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -31,6 +32,17 @@ public final class IncarcareNumaratoare {
     private static final int BUCATA = 1000;
     private static final List<String> TERMINAL = List.copyOf(GolstatConstants.FixtureStatus.TERMINAL);
 
+    /**
+     * Cupele nationale (FA Cup, EFL Cup, DFB Pokal, Coppa Italia, Copa del Rey): o echipa are acolo 1–3 meciuri pe
+     * sezon, deci numaratoarea lor ia ultimele meciuri din orice competitie. Campionatele si cupele europene
+     * raman pe liga+sezonul meciului.
+     */
+    public static final Set<Long> CUPE_NATIONALE = Set.of(45L, 48L, 81L, 137L, 143L);
+
+    public static boolean esteCupaNationala(Long liga) {
+        return liga != null && CUPE_NATIONALE.contains(liga);
+    }
+
     private IncarcareNumaratoare() {
     }
 
@@ -38,15 +50,25 @@ public final class IncarcareNumaratoare {
         return liga + ":" + sezon;
     }
 
-    /** Numaratoarea completa a unui meci pe calea per meci (pagina de meci). */
+    /** Numaratoarea implicita a unui meci: liga+sezonul lui; la cupele nationale, orice competitie. */
     public static NumaratoareMeci pentruMeci(FixtureRepository fixtures, FixtureTeamStatsRepository teamStats,
                                              FixtureTeamHalfStatsRepository halfStats, Fixture meci,
                                              Numaratoare.Mod mod) {
+        return pentruMeci(fixtures, teamStats, halfStats, meci, mod, esteCupaNationala(meci.getLeagueId()));
+    }
+
+    /**
+     * {@code toateCompetitiile}: ultimele meciuri ale echipelor din orice competitie (la cupele nationale, filtrul
+     * „Toate competitiile“) — acolo liga+sezonul ar da doar cele 1–2 meciuri de cupa.
+     */
+    public static NumaratoareMeci pentruMeci(FixtureRepository fixtures, FixtureTeamStatsRepository teamStats,
+                                             FixtureTeamHalfStatsRepository halfStats, Fixture meci,
+                                             Numaratoare.Mod mod, boolean toateCompetitiile) {
         if (meci.getLeagueId() == null || meci.getSeasonYear() == null || meci.getKickoff() == null) {
             return new NumaratoareMeci(meci.getHomeTeamId(), meci.getAwayTeamId(), List.of(), List.of(), null, mod);
         }
-        List<Fixture> gazde = istoricEchipa(fixtures, meci.getHomeTeamId(), meci);
-        List<Fixture> oaspeti = istoricEchipa(fixtures, meci.getAwayTeamId(), meci);
+        List<Fixture> gazde = istoricEchipa(fixtures, meci.getHomeTeamId(), meci, toateCompetitiile);
+        List<Fixture> oaspeti = istoricEchipa(fixtures, meci.getAwayTeamId(), meci, toateCompetitiile);
         List<Long> ids = Stream.concat(gazde.stream(), oaspeti.stream()).map(Fixture::getId).distinct().toList();
         Map<Long, Map<Long, FixtureTeamStats>> statistici = statistici(teamStats, ids);
         Map<Long, Map<String, FixtureTeamHalfStats>> reprize = ids.isEmpty()
@@ -55,7 +77,14 @@ public final class IncarcareNumaratoare {
                 meciuri(gazde, statistici, reprize), meciuri(oaspeti, statistici, reprize), null, mod);
     }
 
-    private static List<Fixture> istoricEchipa(FixtureRepository fixtures, long echipa, Fixture meci) {
+    private static List<Fixture> istoricEchipa(FixtureRepository fixtures, long echipa, Fixture meci,
+                                               boolean toateCompetitiile) {
+        if (toateCompetitiile) {
+            return fixtures.findRecentForTeam(echipa, TERMINAL, meci.getKickoff(), PageRequest.of(0, ISTORIC_SEZON))
+                    .stream()
+                    .filter(f -> MeciNumarat.eligibilOriceCompetitie(f, meci.getKickoff()))
+                    .toList();
+        }
         return fixtures.findRecentForTeamInLeagueSeason(echipa, meci.getLeagueId(), meci.getSeasonYear(), TERMINAL,
                         meci.getKickoff(), PageRequest.of(0, ISTORIC_SEZON)).stream()
                 .filter(f -> MeciNumarat.eligibil(f, meci.getLeagueId(), meci.getSeasonYear(), meci.getKickoff()))
@@ -70,7 +99,9 @@ public final class IncarcareNumaratoare {
                                                Map<Long, Map<Long, FixtureTeamStats>> statistici,
                                                Map<Long, Map<String, FixtureTeamHalfStats>> reprize) {
         return meciuri(istoric.stream()
-                .filter(f -> MeciNumarat.eligibil(f, meci.getLeagueId(), meci.getSeasonYear(), meci.getKickoff()))
+                .filter(f -> esteCupaNationala(meci.getLeagueId())
+                        ? MeciNumarat.eligibilOriceCompetitie(f, meci.getKickoff())
+                        : MeciNumarat.eligibil(f, meci.getLeagueId(), meci.getSeasonYear(), meci.getKickoff()))
                 .limit(ISTORIC_SEZON)
                 .toList(), statistici, reprize);
     }

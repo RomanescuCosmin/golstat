@@ -8,6 +8,7 @@ import ro.golstat.common.dto.FixtureDto;
 import ro.golstat.common.dto.FixtureEventDto;
 import ro.golstat.common.dto.FixtureLineupDto;
 import ro.golstat.common.dto.FixtureLineupPlayerDto;
+import ro.golstat.common.dto.FixturePlayerStatsDto;
 import ro.golstat.common.dto.FixtureTeamHalfStatsDto;
 import ro.golstat.common.dto.FixtureTeamStatsDto;
 import ro.golstat.common.dto.LeagueDto;
@@ -293,6 +294,35 @@ final class BzzoiroMapper {
                     FormatieGrid.grid(posturi, text(l, "formation")));
             adaugaJucatori(jucatori, l.path("substitutes"), fixtureId, teamId, true, List.of());
             out.add(new FixtureLineupDto(fixtureId, teamId, text(l, "formation"), null, jucatori));
+        }
+        return out;
+    }
+
+    /**
+     * Statisticile individuale ale unui meci. Furnizorul nu trimite numele jucatorilor aici; la ingest
+     * se completeaza din formatia meciului. Jucatorii fara minute (rezerve nefolosite) se sar.
+     */
+    static List<FixturePlayerStatsDto> toPlayerStats(JsonNode body, long fixtureId) {
+        List<FixturePlayerStatsDto> out = new ArrayList<>();
+        for (JsonNode p : body.path("player_stats")) {
+            Integer minute = intOrNull(p, "minutes_played");
+            Long playerId = longOrNull(p, "player_id");
+            Long teamId = longOrNull(p, "team_id");
+            if (minute == null || minute <= 0 || playerId == null || teamId == null) {
+                continue;
+            }
+            out.add(new FixturePlayerStatsDto(fixtureId, teamId, playerId, null, minute,
+                    decimalOrNull(p, "rating"), null, null, null,
+                    intOrNull(p, "total_shots"), intOrNull(p, "shots_on_target"),
+                    intOrNull(p, "goals"), intOrNull(p, "goals_conceded"), intOrNull(p, "goal_assist"),
+                    intOrNull(p, "saves"),
+                    intOrNull(p, "total_pass"), intOrNull(p, "key_pass"), null,
+                    intOrNull(p, "total_tackle"), intOrNull(p, "outfielder_block"), intOrNull(p, "interception"),
+                    plus(intOrNull(p, "duel_won"), intOrNull(p, "duel_lost")), intOrNull(p, "duel_won"),
+                    intOrNull(p, "total_contest"), intOrNull(p, "won_contest"),
+                    intOrNull(p, "was_fouled"), intOrNull(p, "fouls"),
+                    intOrNull(p, "yellow_card"), intOrNull(p, "red_card"),
+                    null, null, null, null, null));
         }
         return out;
     }

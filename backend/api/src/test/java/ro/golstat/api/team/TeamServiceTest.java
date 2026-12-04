@@ -60,6 +60,8 @@ class TeamServiceTest {
     @Mock FixtureTeamStatsRepository teamStats;
     @Mock FixtureEventRepository events;
     @Mock FixtureLineupRepository lineups;
+    @Mock ro.golstat.api.repository.FixturePlayerStatsRepository playerStats;
+    @Mock ro.golstat.api.repository.FixtureLineupPlayerRepository lineupPlayers;
     @InjectMocks TeamService service;
 
     private static Team team(long id, String nume) {

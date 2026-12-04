@@ -11,6 +11,7 @@ import ro.golstat.common.dto.FixtureDto;
 import ro.golstat.common.dto.FixtureEventDto;
 import ro.golstat.common.dto.FixtureLineupDto;
 import ro.golstat.common.dto.FixtureLiveDto;
+import ro.golstat.common.dto.FixturePlayerStatsDto;
 import ro.golstat.common.dto.FixtureTeamHalfStatsDto;
 import ro.golstat.common.dto.FixtureTeamStatsDto;
 import ro.golstat.common.dto.InjuryDto;
@@ -124,6 +125,11 @@ public class BzzoiroProvider implements DataProvider {
     @Override
     public List<FixtureLineupDto> fixtureLineups(long fixtureId) {
         return BzzoiroMapper.toLineups(client.get("/events/" + fixtureId + "/lineups/", Map.of()), fixtureId);
+    }
+
+    @Override
+    public List<FixturePlayerStatsDto> fixturePlayerStatistics(long fixtureId) {
+        return BzzoiroMapper.toPlayerStats(client.get("/events/" + fixtureId + "/player-stats/", Map.of()), fixtureId);
     }
 
     @Override

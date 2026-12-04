@@ -4,6 +4,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ro.golstat.api.entity.FixtureTeamStats;
 import ro.golstat.api.ingest.IngestService;
+import ro.golstat.api.entity.Fixture;
+import ro.golstat.api.repository.FixtureRepository;
 import ro.golstat.api.repository.FixtureTeamStatsRepository;
 import ro.golstat.collector.provider.DataProvider;
 import ro.golstat.collector.provider.bzzoiro.BzzoiroProperties;
@@ -37,13 +39,14 @@ class ActualizareProgramTest {
     private final FixtureTeamStatsRepository teamStats = mock(FixtureTeamStatsRepository.class);
     private final FinalizareMeci finalizare = mock(FinalizareMeci.class);
     private final StandingDto rand = mock(StandingDto.class);
+    private final FixtureRepository fixtures = mock(FixtureRepository.class);
 
     private ActualizareProgram actualizare;
 
     @BeforeEach
     void setUp() {
         actualizare = new ActualizareProgram(provider, ingest, teamStats, finalizare,
-                new BzzoiroProperties(null, "cheie", Map.of(LIGA, 17L)));
+                new BzzoiroProperties(null, "cheie", Map.of(LIGA, 17L)), fixtures);
         when(provider.seasons(LIGA)).thenReturn(List.of(
                 new SeasonDto(LIGA, SEZON, null, null, true, null, null, null, null, null)));
         when(provider.fixtures(eq(LIGA), eq(SEZON), any(), any())).thenReturn(List.of(terminat(500)));
@@ -117,5 +120,46 @@ class ActualizareProgramTest {
 
         verify(provider, never()).standings(anyLong(), anyInt());
         verify(provider, never()).fixtures(anyLong(), anyInt(), any(), any());
+    }
+
+    @Test
+    void meciNeinceputDisparutLaFurnizor_seSterge_celelalteRaman() {
+        Fixture fantoma = fixture(656531L, GolstatConstants.FixtureStatus.NOT_STARTED);
+        Fixture real = fixture(500L, GolstatConstants.FixtureStatus.FINISHED);
+        Fixture terminatDisparut = fixture(700L, GolstatConstants.FixtureStatus.FINISHED);
+        when(fixtures.findByDay(eq(LIGA), any(), any())).thenReturn(List.of(fantoma, real, terminatDisparut));
+
+        actualizare.actualizeaza();
+
+        verify(fixtures).deleteAll(List.of(fantoma));
+    }
+
+    @Test
+    void meciAmanatInAfaraFerestrei_seActualizeaza_nuSeSterge() {
+        Fixture amanat = fixture(210937L, GolstatConstants.FixtureStatus.NOT_STARTED);
+        FixtureDto dataNoua = terminat(210937);
+        when(fixtures.findByDay(eq(LIGA), any(), any())).thenReturn(List.of(amanat));
+        when(provider.fixturesByIds(List.of(210937L))).thenReturn(List.of(dataNoua));
+
+        actualizare.actualizeaza();
+
+        verify(ingest).ingestFixture(dataNoua);
+        verify(fixtures, never()).deleteAll(any());
+    }
+
+    @Test
+    void furnizorulNuIntoarceNimic_nuSeStergeNimic() {
+        when(provider.fixtures(eq(LIGA), eq(SEZON), any(), any())).thenReturn(List.of());
+
+        actualizare.actualizeaza();
+
+        verify(fixtures, never()).deleteAll(any());
+    }
+
+    private static Fixture fixture(long id, String status) {
+        Fixture f = new Fixture();
+        f.setId(id);
+        f.setStatusShort(status);
+        return f;
     }
 }

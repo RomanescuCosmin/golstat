@@ -171,7 +171,8 @@ public class MatchPreviewService {
 
         FerestreEchipa ferestreGazde = ferestre(istoricGazde, counturiGazde, locGazde);
         FerestreEchipa ferestreOaspeti = ferestre(istoricOaspeti, counturiOaspeti, locOaspeti);
-        NumaratoareMeci numaratoare = IncarcareNumaratoare.pentruMeci(fixtures, teamStats, halfStats, meci, mod);
+        NumaratoareMeci numaratoare = IncarcareNumaratoare.pentruMeci(fixtures, teamStats, halfStats, meci, mod,
+                !doarCompetitia && IncarcareNumaratoare.esteCupaNationala(meci.getLeagueId()));
         StatisticiAvansateDto statistici = AjustarePiete.aplica(StatisticiAvansateBuilder.build(
                 ferestreGazde, ferestreOaspeti,
                 faraLocatie ? mediiCounturi.neutre() : mediiCounturi, factorArbitru,

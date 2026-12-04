@@ -16,7 +16,9 @@ import ro.golstat.api.entity.Venue;
 import ro.golstat.api.prediction.PredictieMeciDto.EchipaDto;
 import ro.golstat.api.repository.CoachRepository;
 import ro.golstat.api.repository.FixtureEventRepository;
+import ro.golstat.api.repository.FixtureLineupPlayerRepository;
 import ro.golstat.api.repository.FixtureLineupRepository;
+import ro.golstat.api.repository.FixturePlayerStatsRepository;
 import ro.golstat.api.repository.FixtureRepository;
 import ro.golstat.api.repository.FixtureTeamStatsRepository;
 import ro.golstat.api.repository.LeagueRepository;
@@ -37,6 +39,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -57,6 +60,8 @@ public class TeamService {
 
     private static final int FEREASTRA_FORMA = 5;
     private static final int FEREASTRA_REZULTATE = 10;
+    private static final int MAX_MECIURI_SEZON = 80;
+    private static final int MAX_MECIURI_VIITOARE = 30;
     private static final List<String> TERMINAL = FixtureStatus.TERMINAL;
 
     /** Intervalele de 15 min pentru distributia golurilor; ultimul acopera prelungirile (>90). */
@@ -75,13 +80,16 @@ public class TeamService {
     private final FixtureTeamStatsRepository teamStats;
     private final FixtureEventRepository events;
     private final FixtureLineupRepository lineups;
+    private final FixturePlayerStatsRepository playerStats;
+    private final FixtureLineupPlayerRepository lineupPlayers;
 
     public TeamService(TeamRepository teams, LeagueRepository leagues, VenueRepository venues,
                        CoachRepository coaches, StandingRepository standings,
                        TeamSeasonStatsRepository teamSeasonStats, PlayerSeasonStatsRepository playerSeasonStats,
                        PlayerRepository players, FixtureRepository fixtures,
                        FixtureTeamStatsRepository teamStats, FixtureEventRepository events,
-                       FixtureLineupRepository lineups) {
+                       FixtureLineupRepository lineups,
+                       FixturePlayerStatsRepository playerStats, FixtureLineupPlayerRepository lineupPlayers) {
         this.teams = teams;
         this.leagues = leagues;
         this.venues = venues;
@@ -94,6 +102,8 @@ public class TeamService {
         this.teamStats = teamStats;
         this.events = events;
         this.lineups = lineups;
+        this.playerStats = playerStats;
+        this.lineupPlayers = lineupPlayers;
     }
 
     public PaginaEchipaDto pagina(long teamId, Long leagueId, Integer sezon) {
@@ -210,9 +220,80 @@ public class TeamService {
         return (total != null && jucate != null && jucate > 0) ? (double) total / jucate : null;
     }
 
-    private List<PaginaEchipaDto.MeciForma> rezultate(long teamId, int limita) {
+    /** Tabul „Rezultate": toate meciurile terminate ale echipei din sezon (toate competitiile), cele mai noi primele. */
+    public List<PaginaEchipaDto.MeciForma> toateRezultatele(long teamId, Integer sezon) {
+        existaEchipa(teamId);
         List<Fixture> recent = fixtures.findRecentForTeam(
-                teamId, TERMINAL, OffsetDateTime.now(), PageRequest.of(0, limita));
+                teamId, TERMINAL, OffsetDateTime.now(), PageRequest.of(0, MAX_MECIURI_SEZON));
+        Integer s = sezon != null ? sezon
+                : recent.stream().map(Fixture::getSeasonYear).filter(Objects::nonNull).findFirst().orElse(null);
+        return meciuriForma(recent.stream().filter(f -> Objects.equals(f.getSeasonYear(), s)).toList(), teamId);
+    }
+
+    /** Tabul „Meciuri viitoare": meciurile programate ale echipei, cele mai apropiate primele. */
+    public List<PaginaEchipaDto.MeciScurt> meciuriViitoare(long teamId) {
+        existaEchipa(teamId);
+        List<Fixture> urm = fixtures.findNextForTeam(
+                teamId, FixtureStatus.NOT_STARTED, OffsetDateTime.now(), PageRequest.of(0, MAX_MECIURI_VIITOARE));
+        Map<Long, Team> adversari = adversari(urm, teamId);
+        Map<Long, League> ligi = ligiPentru(urm);
+        return urm.stream().map(f -> {
+            boolean acasa = Objects.equals(f.getHomeTeamId(), teamId);
+            League lg = f.getLeagueId() != null ? ligi.get(f.getLeagueId()) : null;
+            return new PaginaEchipaDto.MeciScurt(f.getId(), f.getKickoff(),
+                    echipa(acasa ? f.getAwayTeamId() : f.getHomeTeamId(), adversari), acasa,
+                    lg != null ? lg.getName() : null, lg != null ? lg.getLogo() : null, f.getRound());
+        }).toList();
+    }
+
+    /**
+     * Tabul „Jucatori": lotul cu totalurile pe sezon din statisticile pe meci (toate competitiile).
+     * Sezonul implicit = cel al ultimului meci terminat.
+     */
+    public List<JucatorSezonDto> jucatori(long teamId, Integer sezon) {
+        existaEchipa(teamId);
+        Integer s = sezon != null ? sezon
+                : fixtures.findRecentForTeam(teamId, TERMINAL, OffsetDateTime.now(), PageRequest.of(0, 1)).stream()
+                        .map(Fixture::getSeasonYear).filter(Objects::nonNull).findFirst().orElse(null);
+        if (s == null) {
+            return List.of();
+        }
+        List<FixturePlayerStatsRepository.SezonJucator> randuri = playerStats.sezonEchipa(teamId, s, TERMINAL);
+        Map<Long, Player> dupaId = players.findAllById(randuri.stream()
+                        .map(FixturePlayerStatsRepository.SezonJucator::getPlayerId).toList()).stream()
+                .collect(Collectors.toMap(Player::getId, Function.identity()));
+        Map<Long, String> pozitii = new HashMap<>();
+        List<Long> recente = fixtures.findRecentForTeam(teamId, TERMINAL, OffsetDateTime.now(),
+                PageRequest.of(0, MAX_MECIURI_SEZON)).stream().map(Fixture::getId).toList();
+        if (!recente.isEmpty()) {
+            lineupPlayers.findByTeamIdAndFixtureIdIn(teamId, recente).stream()
+                    .filter(p -> p.getPosition() != null)
+                    .forEach(p -> pozitii.putIfAbsent(p.getPlayerId(), p.getPosition()));
+        }
+        return randuri.stream().map(r -> {
+            Player p = dupaId.get(r.getPlayerId());
+            int meciuri = r.getMeciuri().intValue();
+            return new JucatorSezonDto(r.getPlayerId(), p != null ? p.getName() : null,
+                    p != null ? p.getPhoto() : null, pozitii.get(r.getPlayerId()),
+                    meciuri, r.getMinute().intValue(), r.getGoluri().intValue(), r.getPase().intValue(),
+                    r.getSuturiPoarta().intValue(), rotunjit((double) r.getSuturiPoarta() / meciuri),
+                    r.getFaulturi().intValue(), rotunjit((double) r.getFaulturi() / meciuri),
+                    r.getGalbene().intValue(), r.getRosii().intValue());
+        }).sorted(Comparator.comparingInt(JucatorSezonDto::minute).reversed()).toList();
+    }
+
+    private void existaEchipa(long teamId) {
+        if (!teams.existsById(teamId)) {
+            throw new EchipaNotFoundException(teamId);
+        }
+    }
+
+    private List<PaginaEchipaDto.MeciForma> rezultate(long teamId, int limita) {
+        return meciuriForma(fixtures.findRecentForTeam(
+                teamId, TERMINAL, OffsetDateTime.now(), PageRequest.of(0, limita)), teamId);
+    }
+
+    private List<PaginaEchipaDto.MeciForma> meciuriForma(List<Fixture> recent, long teamId) {
         Map<Long, Team> adversari = adversari(recent, teamId);
         Map<Long, League> ligi = ligiPentru(recent);
         return recent.stream().map(f -> {

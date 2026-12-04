@@ -9,7 +9,8 @@ import { GraficForma } from '../components/echipa/GraficForma';
 import { RezultateRecente } from '../components/echipa/RezultateRecente';
 import { StatBareSezon } from '../components/echipa/StatBareSezon';
 import { StatProcente } from '../components/echipa/StatProcente';
-import { TabsEchipa } from '../components/echipa/TabsEchipa';
+import { TabsEchipa, type TabEchipa } from '../components/echipa/TabsEchipa';
+import { TabJucatori, TabMeciuri, TabRezultate } from '../components/echipa/TaburiEchipa';
 import { TopJucatori } from '../components/echipa/TopJucatori';
 import { UrmatorulMeci } from '../components/echipa/UrmatorulMeci';
 import { PageLayout } from '../components/layout/PageLayout';
@@ -27,10 +28,12 @@ export function TeamPage() {
   const [eroare, setEroare] = useState<ApiError | null>(null);
   const [incercare, setIncercare] = useState(0);
   const [sezon, setSezon] = useState<number | null>(null);
+  const [tab, setTab] = useState<TabEchipa>('prezentare');
 
   // schimbarea echipei reseteaza sezonul selectat
   useEffect(() => {
     setSezon(null);
+    setTab('prezentare');
   }, [id]);
 
   useEffect(() => {
@@ -119,8 +122,13 @@ export function TeamPage() {
             onSezon={setSezon}
           />
 
-          <TabsEchipa />
+          <TabsEchipa activ={tab} onSchimba={setTab} />
 
+          {tab === 'rezultate' && <TabRezultate teamId={id} sezon={sezon ?? date.antet.sezon ?? undefined} />}
+          {tab === 'meciuri' && <TabMeciuri teamId={id} nume={date.antet.nume} logo={date.antet.logo} />}
+          {tab === 'jucatori' && <TabJucatori teamId={id} sezon={sezon ?? date.antet.sezon ?? undefined} />}
+
+          {tab === 'prezentare' && <>
           <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
             {date.urmatorulMeci ? (
               <UrmatorulMeci meci={date.urmatorulMeci} echipa={{ nume: date.antet.nume, logo: date.antet.logo }} />
@@ -134,11 +142,12 @@ export function TeamPage() {
             <StatBareSezon statistici={date.statistici} sumar={date.sumar} />
             <StatProcente statProcente={date.statProcente} />
             <ClasamentSnippet randuri={date.clasament} teamId={id} />
-            <RezultateRecente rezultate={date.rezultateRecente} />
+            <RezultateRecente rezultate={date.rezultateRecente} onVeziToate={() => setTab('rezultate')} />
             <DistributieGoluri buckets={date.goluriPeInterval} />
           </div>
 
           <TopJucatori top={date.topJucatori} />
+          </>}
         </div>
       )}
     </PageLayout>

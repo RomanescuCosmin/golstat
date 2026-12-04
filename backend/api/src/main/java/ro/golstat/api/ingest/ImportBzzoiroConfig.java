@@ -10,6 +10,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.Pageable;
+import ro.golstat.api.entity.Fixture;
+import ro.golstat.api.repository.FixturePlayerStatsRepository;
+import ro.golstat.api.repository.FixtureRepository;
 import ro.golstat.api.repository.FixtureTeamHalfStatsRepository;
 import ro.golstat.api.repository.FixtureTeamStatsRepository;
 import ro.golstat.collector.collection.CollectionService;
@@ -22,6 +26,7 @@ import ro.golstat.collector.publish.EventPublisher;
 import ro.golstat.common.GolstatConstants;
 import ro.golstat.common.dto.FixtureDto;
 import ro.golstat.common.dto.FixtureEventDto;
+import ro.golstat.common.dto.FixturePlayerStatsDto;
 import ro.golstat.common.dto.FixtureTeamHalfStatsDto;
 
 import java.time.LocalDate;
@@ -50,7 +55,8 @@ class ImportBzzoiroConfig {
 
     @ConfigurationProperties(prefix = "golstat.import")
     record ImportProperties(List<Tinta> tinte, Integer zileInainte) {
-        record Tinta(long leagueId, int season, LocalDate from, boolean doarReprize, boolean doarIncidente) {
+        record Tinta(long leagueId, int season, LocalDate from, boolean doarReprize, boolean doarIncidente,
+                     boolean doarJucatori) {
         }
     }
 
@@ -58,6 +64,7 @@ class ImportBzzoiroConfig {
     ApplicationRunner importBzzoiro(DataProvider provider, BzzoiroClient client, DataIngestListeners listeners,
                                     ReprizeIngestListener reprizeListener,
                                     FixtureTeamHalfStatsRepository reprize, FixtureTeamStatsRepository statistici,
+                                    FixturePlayerStatsRepository jucatori, FixtureRepository meciuri,
                                     ObjectMapper mapper, ImportProperties props) {
         return args -> {
             EventPublisher publisher = new DirectEventPublisher(listeners, reprizeListener, mapper);
@@ -66,7 +73,9 @@ class ImportBzzoiroConfig {
             for (ImportProperties.Tinta t : props.tinte() == null ? List.<ImportProperties.Tinta>of() : props.tinte()) {
                 int inainte = client.requesturiFacute();
                 try {
-                    if (t.doarIncidente()) {
+                    if (t.doarJucatori()) {
+                        completeazaJucatori(provider, publisher, jucatori, meciuri, t);
+                    } else if (t.doarIncidente()) {
                         reimportaIncidente(provider, publisher, statistici, t, to);
                     } else if (t.doarReprize()) {
                         completeazaReprize(provider, publisher, reprize, t, to);
@@ -75,7 +84,7 @@ class ImportBzzoiroConfig {
                                 false, false, t.from(), to), t.from(), to);
                     }
                     log.info("Import bzzoiro liga {} sezon {}{}: gata ({} requesturi)", t.leagueId(), t.season(),
-                            t.doarIncidente() ? " (incidente)" : t.doarReprize() ? " (reprize)" : "", client.requesturiFacute() - inainte);
+                            t.doarJucatori() ? " (jucatori)" : t.doarIncidente() ? " (incidente)" : t.doarReprize() ? " (reprize)" : "", client.requesturiFacute() - inainte);
                 } catch (RuntimeException e) {
                     log.error("Import bzzoiro liga {} sezon {} esuat: {}", t.leagueId(), t.season(), e.toString());
                 }
@@ -100,6 +109,25 @@ class ImportBzzoiroConfig {
             List<FixtureEventDto> incidente = provider.fixtureEvents(id);
             if (!incidente.isEmpty()) {
                 publisher.publish(GolstatConstants.KafkaTopics.FIXTURE_EVENTS, String.valueOf(id), incidente);
+            }
+        }
+    }
+
+    /** Statisticile individuale ale meciurilor terminate deja in baza care nu le au inca: 1 request per meci. */
+    private static void completeazaJucatori(DataProvider provider, EventPublisher publisher,
+                                            FixturePlayerStatsRepository jucatori, FixtureRepository meciuri,
+                                            ImportProperties.Tinta t) {
+        List<Long> terminate = meciuri.findByLeagueIdAndSeasonYearAndStatusShortInOrderByKickoffDesc(
+                        t.leagueId(), t.season(), GolstatConstants.FixtureStatus.TERMINAL, Pageable.unpaged())
+                .stream().map(Fixture::getId).toList();
+        Set<Long> auDeja = terminate.isEmpty() ? Set.of() : jucatori.meciuriCuJucatori(terminate);
+        for (Long id : terminate) {
+            if (auDeja.contains(id)) {
+                continue;
+            }
+            List<FixturePlayerStatsDto> randuri = provider.fixturePlayerStatistics(id);
+            if (!randuri.isEmpty()) {
+                publisher.publish(GolstatConstants.KafkaTopics.FIXTURE_PLAYER_STATS, String.valueOf(id), randuri);
             }
         }
     }
