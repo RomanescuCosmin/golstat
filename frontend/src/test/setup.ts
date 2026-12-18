@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 // jsdom nu implementeaza matchMedia. Raportam prefers-reduced-motion activ, ca barele animate
 // (useGrowOnMount / useCountUp) sa se randeze direct la valoarea finala — teste deterministe.
@@ -35,3 +35,8 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
 });
+
+// Testele existente verifica aplicatia completa; configuratia publicata (sectiuni oprite) are testul ei.
+vi.mock('../config/functii', () => ({
+  FUNCTII: { jucatori: true, stiri: true, premium: true, autentificare: true },
+}));

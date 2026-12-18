@@ -1,5 +1,6 @@
 import type { ComponentType, SVGProps } from 'react';
 import { matchPath } from 'react-router-dom';
+import { FUNCTII } from '../../config/functii';
 import {
   IconCalendar,
   IconChart,
@@ -28,7 +29,7 @@ export interface SectiuneNav {
 }
 
 /** Sursa unica a navigatiei: sidebar-ul de desktop, bara de jos si meniul „Mai mult". */
-export const SECTIUNI: SectiuneNav[] = [
+const TOATE_SECTIUNILE: SectiuneNav[] = [
   { eticheta: 'Meciuri', descriere: 'Meciurile zilei, cu șansele 1X2', icon: IconMeciuri, to: '/', end: true, rute: ['/', '/meci/:fixtureId', '/meci/:fixtureId/centru'] },
   { eticheta: 'Live', descriere: 'Scoruri în timp real', icon: IconLive, to: '/live', rute: ['/live'] },
   { eticheta: 'Program', descriere: 'Meciurile din următoarele 7 zile', icon: IconCalendar, to: '/program', rute: ['/program'] },
@@ -41,6 +42,10 @@ export const SECTIUNI: SectiuneNav[] = [
   { eticheta: 'Favorite', descriere: 'Echipele și meciurile urmărite', icon: IconStar, to: '/favorite', rute: ['/favorite'] },
   { eticheta: 'Setări', descriere: 'Temă, sunet la gol, fus orar', icon: IconGear, to: '/setari', rute: ['/setari'] },
 ];
+
+export const SECTIUNI = TOATE_SECTIUNILE.filter(
+  (s) => (s.to !== '/jucatori' || FUNCTII.jucatori) && (s.to !== '/stiri' || FUNCTII.stiri),
+);
 
 /** Sectiunile cu loc fix in bara de jos de pe mobil; restul stau in meniul „Mai mult". */
 export const IN_BARA_JOS = ['Meciuri', 'Live', 'Piețe', 'Favorite'];

@@ -1,4 +1,5 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { FUNCTII } from './config/functii';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { AuthProvider } from './auth/AuthProvider';
 import { AutentificareModal } from './components/autentificare/AutentificareModal';
@@ -27,8 +28,8 @@ export function App({ linkEmail = null }: { linkEmail?: LinkEmail }) {
     <ThemeProvider>
       <AuthProvider linkEmail={linkEmail}>
         <BrowserRouter>
-          <AutentificareModal />
-          <MesajAutentificare />
+          {FUNCTII.autentificare && <AutentificareModal />}
+          {FUNCTII.autentificare && <MesajAutentificare />}
           <Routes>
             <Route element={<AppShell />}>
               <Route path="/" element={<MeciuriPage />} />
@@ -39,14 +40,14 @@ export function App({ linkEmail = null }: { linkEmail?: LinkEmail }) {
               <Route path="/statistici" element={<StatisticiPage />} />
               <Route path="/piete" element={<PietePage />} />
               <Route path="/echipe" element={<EchipePage />} />
-              <Route path="/jucatori" element={<JucatoriPage />} />
-              <Route path="/jucator/:playerId" element={<JucatorPage />} />
+              <Route path="/jucatori" element={FUNCTII.jucatori ? <JucatoriPage /> : <Navigate to="/" replace />} />
+              <Route path="/jucator/:playerId" element={FUNCTII.jucatori ? <JucatorPage /> : <Navigate to="/" replace />} />
               <Route path="/program" element={<ProgramPage />} />
               <Route path="/live" element={<LivePage />} />
               <Route path="/favorite" element={<FavoritePage />} />
-              <Route path="/stiri" element={<StiriPage />} />
+              <Route path="/stiri" element={FUNCTII.stiri ? <StiriPage /> : <Navigate to="/" replace />} />
               <Route path="/setari" element={<SetariPage />} />
-              <Route path="/profil" element={<ProfilPage />} />
+              <Route path="/profil" element={FUNCTII.autentificare ? <ProfilPage /> : <Navigate to="/" replace />} />
             </Route>
           </Routes>
         </BrowserRouter>

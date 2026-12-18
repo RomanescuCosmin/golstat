@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,6 +28,8 @@ import ro.golstat.api.repository.UtilizatorRepository;
  * Inregistrarea raspunde 409 pe un email deja folosit; parola uitata si retrimiterea raspund mereu 202,
  * indiferent daca emailul are cont. Deconectarea e tratata de filtrul de logout din SecurityConfig.
  */
+// oprita in prod pana avem SMTP propriu: fara email nu se pot confirma conturile
+@ConditionalOnProperty(name = "golstat.auth.activ", havingValue = "true", matchIfMissing = true)
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {

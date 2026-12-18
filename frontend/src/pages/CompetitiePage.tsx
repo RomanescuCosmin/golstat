@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { LinkJucator } from '../components/ui/LinkJucator';
 import { ApiError, getCompetitie } from '../api/client';
 import type { JucatorTop, MeciCompetitie, PaginaCompetitie } from '../api/types';
 import { ClasamentSnippet } from '../components/echipa/ClasamentSnippet';
@@ -39,9 +40,9 @@ function TopCompetitie({ titlu, jucatori }: { titlu: string; jucatori: JucatorTo
                 <TeamLogo nume={nume} logo={j.foto} size={32} className="rounded-full" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   {j.playerId != null ? (
-                    <Link to={`/jucator/${j.playerId}`} className="truncate text-sm font-semibold text-ink hover:text-primary">
+                    <LinkJucator playerId={j.playerId} className="truncate text-sm font-semibold text-ink hover:text-primary">
                       {nume}
-                    </Link>
+                    </LinkJucator>
                   ) : (
                     <span className="truncate text-sm font-semibold text-ink">{nume}</span>
                   )}

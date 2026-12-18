@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { FUNCTII } from '../../config/functii';
 import { useNavigate } from 'react-router-dom';
 import { cauta } from '../../api/client';
 import type { RezultatCautare, TipRezultat } from '../../api/types';
@@ -81,7 +82,7 @@ export function Cautare({ plin = false, onAles }: CautareProps = {}) {
     const id = window.setTimeout(() => {
       cauta(termen, controller.signal)
         .then((r) => {
-          setRezultate(r);
+          setRezultate(FUNCTII.jucatori ? r : r.filter((x) => x.tip !== 'JUCATOR'));
           setActiv(-1);
           setSeIncarca(false);
         })

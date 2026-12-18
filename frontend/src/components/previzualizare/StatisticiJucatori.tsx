@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { LinkJucator } from '../ui/LinkJucator';
 import { getStatisticiJucatori, type FiltruCompetitie, type FiltruLocatie } from '../../api/client';
 import type { EchipaDto, JucatorStatDto, StatisticiJucatoriDto } from '../../api/types';
 import { numeEchipa } from '../../lib/echipa';
@@ -68,9 +68,9 @@ function TabelEchipa({ echipa, jucatori, fereastra, sortare }: {
               {sorteaza(jucatori, sortare).map((j) => (
                 <tr key={j.playerId}>
                   <td className="px-4 py-2">
-                    <Link to={`/jucator/${j.playerId}`} className="font-semibold text-ink hover:text-primary">
+                    <LinkJucator playerId={j.playerId} className="font-semibold text-ink hover:text-primary">
                       {j.nume ?? `Jucător #${j.playerId}`}
-                    </Link>
+                    </LinkJucator>
                     <div className="text-[11px] text-ink2">
                       {[j.pozitie ? POZITII[j.pozitie] ?? j.pozitie : null, j.titular ? 'titular' : null,
                         j.meciuri < fereastra ? `eșantion de ${j.meciuri} ${j.meciuri === 1 ? 'meci' : 'meciuri'}` : null]
