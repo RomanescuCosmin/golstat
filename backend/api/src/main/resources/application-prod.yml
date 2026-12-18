@@ -1,0 +1,25 @@
+# Profil `prod`: gazduirea online (Render + Supabase Postgres). Porneste cu SPRING_PROFILES_ACTIVE=prod,bzzoiro.
+# Toate valorile sensibile vin DOAR din variabilele de mediu ale serviciului (panoul Render), niciodata din fisiere.
+spring:
+  datasource:
+    url: ${DATABASE_URL}             # session pooler Supabase (IPv4, port 5432), ex. jdbc:postgresql://...pooler.supabase.com:5432/postgres?sslmode=require
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      maximum-pool-size: 5           # pooler-ul gratuit Supabase are putine conexiuni
+      minimum-idle: 1
+  kafka:
+    listener:
+      auto-startup: false            # fara broker online; datele vin din bucla LIVE bzzoiro
+
+server:
+  port: ${PORT:8080}
+  tomcat:
+    remoteip:
+      # doar retelele private (balancer-ul intern Render); un IP public din X-Forwarded-For nu e crezut orbeste
+      internal-proxies: 10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[0-1])\.\d{1,3}\.\d{1,3}|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}
+
+golstat:
+  foto-jucator-url: https://sports.bzzoiro.com/img/player/{id}/
+  cors:
+    allowed-origins: ${GOLSTAT_FRONTEND_URL}
