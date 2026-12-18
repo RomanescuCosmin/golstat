@@ -20,12 +20,24 @@ function Partea({ echipa, proprie, dreapta }: { echipa: EchipaDto | null; propri
  * Un meci din forma unei echipe, scris ca pe un tabel de rezultate: gazde · scor · oaspeți (scorul în
  * ordinea gazde-oaspeți, nu „marcate-primite"), echipa urmărită îngroșată, chip V/E/I la final.
  */
-export function RandMeciForma({ meci, echipa, cuData = true }: { meci: FormaMeciDto; echipa: EchipaDto; cuData?: boolean }) {
+export function RandMeciForma({
+  meci,
+  echipa,
+  cuData = true,
+  onDeschide,
+}: {
+  meci: FormaMeciDto;
+  echipa: EchipaDto;
+  cuData?: boolean;
+  /** Cu ea (și cu id-ul meciului), rândul devine buton care deschide detaliul meciului. */
+  onDeschide?: (fixtureId: number) => void;
+}) {
   const adversar = meci.adversar ?? null;
   const golGazde = meci.acasa ? meci.golMarcate : meci.golPrimite;
   const golOaspeti = meci.acasa ? meci.golPrimite : meci.golMarcate;
-  return (
-    <li className="flex items-center gap-2 py-1.5 text-sm">
+  const fixtureId = meci.fixtureId;
+  const continut = (
+    <>
       {cuData && <span className="w-11 shrink-0 text-[11px] tabular-nums text-ink2">{formatDataScurta(meci.data)}</span>}
       <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         <Partea echipa={meci.acasa ? echipa : adversar} proprie={meci.acasa} dreapta />
@@ -40,6 +52,23 @@ export function RandMeciForma({ meci, echipa, cuData = true }: { meci: FormaMeci
       >
         {meci.rezultat}
       </span>
-    </li>
+    </>
+  );
+  if (onDeschide && fixtureId != null) {
+    return (
+      <li className="text-sm">
+        <button
+          type="button"
+          onClick={() => onDeschide(fixtureId)}
+          title="Vezi statisticile meciului"
+          className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition hover:bg-ink2/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          {continut}
+        </button>
+      </li>
+    );
+  }
+  return (
+    <li className="flex items-center gap-2 py-1.5 text-sm">{continut}</li>
   );
 }

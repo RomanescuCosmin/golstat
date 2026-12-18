@@ -31,7 +31,7 @@ public final class MatchSampleMapper {
         Long adversar = home ? fixture.getAwayTeamId() : fixture.getHomeTeamId();
         boolean pauzaCunoscuta = fixture.getScoreHtHome() != null && fixture.getScoreHtAway() != null;
         return new MatchSample(date, home, goalsFor, goalsAgainst, goalsForHt, goalsAgainstHt, opponentRank, adversar,
-                pauzaCunoscuta);
+                pauzaCunoscuta, fixture.getId());
     }
 
     /** Scorul la 90 min: prefera {@code scoreFt} (exclude prelungirile la cupe), altfel {@code goals}. */

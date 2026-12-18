@@ -23,6 +23,7 @@ import {
   filtreaza,
   inFereastra,
   intervalValid,
+  piataDupaGrup,
   ligiDisponibile,
   ligiValide,
   linieValida,
@@ -158,7 +159,9 @@ export function PietePage() {
   function schimbaGrup(nou: string) {
     setGrup(nou);
     setCod(codValid(nou, null));
-    const interval = intervalValid(nou, linie, linieSus);
+    // cornerele pe repriză pornesc mereu de la 2.5 – 6.5, nu de la liniile rămase de la altă piață
+    const deLaImplicit = nou !== grup && piataDupaGrup(nou).susImplicit != null;
+    const interval = deLaImplicit ? intervalValid(nou, null, null) : intervalValid(nou, linie, linieSus);
     if (interval) {
       setLinie(interval[0]);
       setLinieSus(interval[1]);

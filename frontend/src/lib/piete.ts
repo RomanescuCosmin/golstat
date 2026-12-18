@@ -1,4 +1,5 @@
 import type { CodPiata, CotaPiata, MeciPiete, ZiPiete } from '../api/types';
+import { numaratoareInterval } from './numaratoare';
 
 /**
  * Logica pură a paginii de piețe: ce piețe există, ce linii are fiecare, și cum se filtrează
@@ -27,6 +28,8 @@ export interface DefinitiePiata {
   intervalIntreg?: boolean;
   /** Intervalul ales când nu există o alegere validă (ex. 1–3 goluri = [0.5, 3.5]). */
   intervalImplicit?: [number, number];
+  /** Limita de sus propusă implicit, când nu e ultima linie din listă. */
+  susImplicit?: number;
 }
 
 /** Limita de jos a unui interval întreg („de la a”) din linia de sub capot: a = linie + 0.5. */
@@ -40,14 +43,21 @@ export function panaLaDinLinie(linie: number): number {
 }
 
 /**
- * Piețele-interval nu vin de la server: se derivă din liniile „peste" ale aceleiași reprize,
- * P(peste X și sub Y) = P(peste X) − P(peste Y) — șansa ca AMBELE să iasă, nu media lor.
+ * Piețele-interval nu vin de la server: se derivă din liniile „peste" ale aceleiași piețe.
+ * Golurile: P(peste X și sub Y) = P(peste X) − P(peste Y), din model.
+ * Cornerele pe repriză: numărătoare pură, vezi `INTERVAL_DIN_NUMARATOARE`.
  */
 const SURSA_INTERVAL: Partial<Record<CodPiata, CodPiata>> = {
   CORNERE_REPRIZA1_INTERVAL: 'CORNERE_REPRIZA1_PESTE',
   CORNERE_REPRIZA2_INTERVAL: 'CORNERE_REPRIZA2_PESTE',
   GOLURI_INTERVAL: 'GOLURI_PESTE',
 };
+
+/** Intervalele la care procentul afișat este chiar numărătoarea (11/14 = 79%), fără model. */
+const INTERVAL_DIN_NUMARATOARE: ReadonlySet<CodPiata> = new Set<CodPiata>([
+  'CORNERE_REPRIZA1_INTERVAL',
+  'CORNERE_REPRIZA2_INTERVAL',
+]);
 
 /** Liniile trebuie să reflecte constantele din `StatisticiAvansateBuilder` (backend). */
 export const PIETE: DefinitiePiata[] = [
@@ -155,8 +165,9 @@ export const PIETE: DefinitiePiata[] = [
       { cod: 'CORNERE_REPRIZA1_INTERVAL', eticheta: 'Repriza 1' },
       { cod: 'CORNERE_REPRIZA2_INTERVAL', eticheta: 'Repriza 2' },
     ],
-    linii: [2.5, 3.5, 4.5, 5.5, 6.5],
+    linii: [2.5, 3.5, 4.5, 5.5, 6.5, 7.5],
     interval: true,
+    susImplicit: 6.5,
   },
   {
     grup: 'cartonaseEchipa',
@@ -264,10 +275,10 @@ export function codValid(grup: string, cod: CodPiata | null): CodPiata {
 
 /**
  * Intervalul valid după o schimbare: păstrează alegerea dacă e corectă (X < Y, ambele în listă),
- * altfel prima și ultima linie (la cornere pe repriză: peste 2.5 și sub 6.5).
+ * altfel prima linie și `susImplicit` sau ultima (la cornere pe repriză: peste 2.5 și sub 6.5).
  */
 export function intervalValid(grup: string, jos: number | null, sus: number | null): [number, number] | null {
-  const { linii, interval, intervalImplicit } = piataDupaGrup(grup);
+  const { linii, interval, intervalImplicit, susImplicit } = piataDupaGrup(grup);
   if (!interval || linii.length < 2) return null;
   if (intervalImplicit) {
     // ambele limite vin împreună: „peste 2.5” rămas de la altă piață nu e o alegere de interval
@@ -275,7 +286,8 @@ export function intervalValid(grup: string, jos: number | null, sus: number | nu
     return valid ? [jos, sus] : intervalImplicit;
   }
   const josOk = jos != null && linii.includes(jos) && jos < linii[linii.length - 1] ? jos : linii[0];
-  const susOk = sus != null && linii.includes(sus) && sus > josOk ? sus : linii[linii.length - 1];
+  const susPropus = susImplicit != null && susImplicit > josOk ? susImplicit : linii[linii.length - 1];
+  const susOk = sus != null && linii.includes(sus) && sus > josOk ? sus : susPropus;
   return [josOk, susOk];
 }
 
@@ -287,8 +299,31 @@ export function cotaMeciului(
   linieSus: number | null = null,
 ): CotaPiata | undefined {
   const sursa = SURSA_INTERVAL[cod];
+  if (sursa && INTERVAL_DIN_NUMARATOARE.has(cod)) return cotaIntervalNumarat(meci, cod, sursa, linie, linieSus);
   if (sursa) return cotaInterval(meci, cod, sursa, linie, linieSus);
   return meci.piete.find((p) => p.piata === cod && (linie == null ? p.linie == null : p.linie === linie));
+}
+
+function cotaIntervalNumarat(
+  meci: MeciPiete,
+  cod: CodPiata,
+  sursa: CodPiata,
+  jos: number | null,
+  sus: number | null,
+): CotaPiata | undefined {
+  if (jos == null || sus == null || sus <= jos) return undefined;
+  const numarat = (linie: number) => meci.piete.find((p) => p.piata === sursa && p.linie === linie)?.numaratoare;
+  const peste = numarat(jos);
+  const numaratoare = peste && numaratoareInterval(peste, numarat(sus));
+  if (!numaratoare?.procent) return undefined;
+  return {
+    piata: cod,
+    linie: jos,
+    probabilitate: numaratoare.procent,
+    cota: Math.round(100 / numaratoare.procent) / 100,
+    esantion: numaratoare.total,
+    numaratoare,
+  };
 }
 
 function cotaInterval(
@@ -315,6 +350,10 @@ function cotaInterval(
     probabilitate,
     cota: Math.round(100 / probabilitate) / 100,
     esantion: peste.esantion,
+    numaratoare:
+      jos < 0 || peste.numaratoare
+        ? numaratoareInterval(jos < 0 ? null : peste.numaratoare!, pesteSus?.numaratoare, probabilitate)
+        : undefined,
   };
 }
 

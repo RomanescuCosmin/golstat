@@ -13,8 +13,10 @@ import ro.golstat.api.entity.Player;
 import ro.golstat.api.entity.Team;
 import ro.golstat.api.numaratoare.AjustarePiete;
 import ro.golstat.api.numaratoare.IncarcareNumaratoare;
+import ro.golstat.api.numaratoare.NumaratoareDto;
 import ro.golstat.api.numaratoare.NumaratoareMeci;
 import ro.golstat.api.numaratoare.NumaratoarePiataDto;
+import ro.golstat.api.numaratoare.PieteNumarate;
 import ro.golstat.api.piete.PieteMeci;
 import ro.golstat.api.prediction.PredictieMeciDto;
 import ro.golstat.api.prediction.PredictieMeciDto.EchipaDto;
@@ -172,17 +174,19 @@ public class MatchPreviewService {
         FerestreEchipa ferestreGazde = ferestre(istoricGazde, counturiGazde, locGazde);
         FerestreEchipa ferestreOaspeti = ferestre(istoricOaspeti, counturiOaspeti, locOaspeti);
         NumaratoareMeci numaratoare = IncarcareNumaratoare.pentruMeci(fixtures, teamStats, halfStats, meci, mod,
-                !doarCompetitia && IncarcareNumaratoare.esteCupaNationala(meci.getLeagueId()));
+                !doarCompetitia);
         StatisticiAvansateDto statistici = AjustarePiete.aplica(StatisticiAvansateBuilder.build(
                 ferestreGazde, ferestreOaspeti,
                 faraLocatie ? mediiCounturi.neutre() : mediiCounturi, factorArbitru,
                 modelGoluri, rezultatStatistici(meci)), numaratoare, fixtureId);
-        List<NumaratoarePiataDto> numarate = PieteMeci.cote(
+        List<NumaratoarePiataDto> numarate = new ArrayList<>(PieteMeci.cote(
                         new FerestreMeci(ferestreGazde, ferestreOaspeti, istoricGazde, istoricOaspeti),
                         statistici, numaratoare).stream()
                 .filter(c -> c.numaratoare() != null)
                 .map(c -> new NumaratoarePiataDto(c.piata(), c.linie(), c.numaratoare()))
-                .toList();
+                .toList());
+        PieteNumarate.ORICARE_REPRIZA.forEach(cod -> numarate.add(
+                new NumaratoarePiataDto(cod, null, NumaratoareDto.din(numaratoare.rezultat(cod, null)))));
 
         Map<Long, EchipaDto> adversari = adversari(istoricGazde, istoricOaspeti);
         return new PrevizualizareMeciDto(predictie,
@@ -296,6 +300,7 @@ public class MatchPreviewService {
                 .filter(r -> r.getTeamId() != null && r.getHalf() != null)
                 .collect(Collectors.toMap(r -> r.getTeamId() + ":" + r.getHalf(), Function.identity(), (a, b) -> a));
         return new StatisticiAvansateDto.RezultatEchipeDto(gazde90, oaspeti90,
+                meci.getScoreHtHome(), meci.getScoreHtAway(),
                 gazde != null ? gazde.getCornerKicks() : null,
                 oaspeti != null ? oaspeti.getCornerKicks() : null,
                 gazde != null ? StatsHistoryService.totalCartonase(gazde) : null,
@@ -376,7 +381,7 @@ public class MatchPreviewService {
                 : s.goalsFor() == s.goalsAgainst() ? "E" : "I";
         EchipaDto adversar = s.opponentId() == null ? null
                 : adversari.getOrDefault(s.opponentId(), new EchipaDto(s.opponentId(), null, null));
-        return new FormaMeciDto(s.date(), s.home(), s.goalsFor(), s.goalsAgainst(), rezultat, adversar);
+        return new FormaMeciDto(s.date(), s.home(), s.goalsFor(), s.goalsAgainst(), rezultat, adversar, s.fixtureId());
     }
 
     /**

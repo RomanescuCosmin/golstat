@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import type { EchipaDto, IntervalGoluriDto } from '../../api/types';
+import type { EchipaDto, IntervalGoluriDto, NumaratoarePiataDto } from '../../api/types';
 import { numeEchipa } from '../../lib/echipa';
 import { formatRata } from '../../lib/format';
+import { cautaNumaratoare, numaratoareInterval, textEsantion } from '../../lib/numaratoare';
 import { culoareProbabilitate } from '../ui/BaraProbabilitatePiata';
 import { Badge } from '../ui/Badge';
+import { BadgeNumaratoare } from '../ui/BadgeNumaratoare';
 import { Card } from '../ui/Card';
 import { ChipSelect } from '../ui/ChipSelect';
 
@@ -33,11 +35,14 @@ export function IntervalGoluri({
   gazde,
   oaspeti,
   totalReal,
+  numaratori,
 }: {
   interval: IntervalGoluriDto | null | undefined;
   gazde: EchipaDto;
   oaspeti: EchipaDto;
   totalReal?: number | null;
+  /** Numărătorile piețelor meciului; cea a intervalului ales se derivă din liniile „peste”. */
+  numaratori?: NumaratoarePiataDto[];
 }) {
   const [[a, b], setLimite] = useState<[number, number]>(IMPLICIT);
   if (!interval || interval.distributie.length < 2) return null;
@@ -48,6 +53,12 @@ export function IntervalGoluri({
   const culoare = culoareProbabilitate(rata);
   const eticheta = a === b ? `Exact ${a} goluri` : `Între ${a} și ${b} goluri`;
   const actual = totalReal != null ? inInterval(totalReal, a, b) : null;
+  const jos = a === 0 ? null : cautaNumaratoare(numaratori, 'GOLURI_PESTE', a - 0.5);
+  const numaratoare =
+    jos === undefined
+      ? undefined
+      : numaratoareInterval(jos, cautaNumaratoare(numaratori, 'GOLURI_PESTE', b + 0.5), rata);
+  const esantion = numaratoare ? textEsantion(numaratoare) : null;
   const optiuni = (de: number, pana: number) =>
     Array.from({ length: pana - de + 1 }, (_, i) => ({ valoare: String(de + i), eticheta: String(de + i) }));
 
@@ -64,8 +75,12 @@ export function IntervalGoluri({
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-2 text-sm">
-        <span className="font-semibold text-ink">
-          {eticheta} <span className={culoare.text}>— {formatRata(rata)}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="font-semibold text-ink">
+            {eticheta} <span className={culoare.text}>— {formatRata(rata)}</span>
+          </span>
+          {numaratoare && <BadgeNumaratoare numaratoare={numaratoare} />}
+          {esantion && <span className="text-[11px] text-ink2">{esantion}</span>}
         </span>
         <span className="flex items-center gap-2">
           <span className="text-right text-[11px] text-ink2">

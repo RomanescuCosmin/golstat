@@ -29,7 +29,12 @@ public enum CodPiata {
     CORNERE_REPRIZA2_SUB(true),
     GOLURI_REPRIZA1_PESTE(true),
     GOLURI_REPRIZA2_PESTE(true),
-    PAUZA_SAU_FINAL_EGAL(false);
+    PAUZA_SAU_FINAL_EGAL(false),
+    /** „Oricare repriza”: doar pe pagina de meci, ca numaratoare pura a fiecarei echipe (nu vin in lista pe zile). */
+    ORICARE_REPRIZA_GAZDE(false),
+    ORICARE_REPRIZA_OASPETI(false),
+    ORICARE_REPRIZA_EGAL_GAZDE(false),
+    ORICARE_REPRIZA_EGAL_OASPETI(false);
 
     private final boolean areLinie;
 

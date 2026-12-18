@@ -9,6 +9,8 @@ interface ModalProps {
   children: ReactNode;
   /** Cand se schimba (ex. alt pas al formularului), focusul revine pe primul camp. */
   cheieContinut?: string;
+  /** Latimea maxima a ferestrei; implicit ingusta (formulare). */
+  latime?: 'md' | 'lg';
 }
 
 const FOCUSABILE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -17,7 +19,7 @@ const FOCUSABILE = 'a[href], button:not([disabled]), input:not([disabled]), sele
  * Fereastra modala accesibila: portal in `body`, restul paginii `inert`, focus tinut inauntru,
  * Escape / click pe fundal inchid, scroll-ul paginii blocat, focusul revine la elementul care a deschis-o.
  */
-export function Modal({ deschis, onInchide, titlu, children, cheieContinut }: ModalProps) {
+export function Modal({ deschis, onInchide, titlu, children, cheieContinut, latime = 'md' }: ModalProps) {
   const idTitlu = useId();
   const panou = useRef<HTMLDivElement>(null);
   const apasatPeFundal = useRef(false);
@@ -101,7 +103,7 @@ export function Modal({ deschis, onInchide, titlu, children, cheieContinut }: Mo
         aria-modal="true"
         aria-labelledby={idTitlu}
         tabIndex={-1}
-        className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-card p-6 shadow-[0_12px_40px_rgb(0_0_0/0.35)] outline-none"
+        className={`relative max-h-[90vh] w-full ${latime === 'lg' ? 'max-w-xl' : 'max-w-md'} overflow-y-auto rounded-2xl border border-line bg-card p-6 shadow-[0_12px_40px_rgb(0_0_0/0.35)] outline-none`}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <h2 id={idTitlu} className="text-lg font-bold text-ink">

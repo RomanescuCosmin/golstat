@@ -25,15 +25,18 @@ public record MeciNumarat(long id, OffsetDateTime kickoff, long gazde, long oasp
     public static boolean eligibil(Fixture f, Long liga, Integer sezon, OffsetDateTime inainte) {
         return liga != null && sezon != null
                 && liga.equals(f.getLeagueId()) && sezon.equals(f.getSeasonYear())
-                && eligibilOriceCompetitie(f, inainte);
+                && eligibilOriceCompetitie(f, inainte)
+                && (f.getRound() == null || !f.getRound().startsWith("Qualification"));
     }
 
-    /** Ca {@link #eligibil}, din orice competitie (filtrul „Toate competitiile“ de pe pagina meciului). */
+    /**
+     * Filtrul „Toate competitiile“: orice meci terminat dinainte, inclusiv calificarile — aceleasi meciuri ca
+     * fereastra modelului.
+     */
     public static boolean eligibilOriceCompetitie(Fixture f, OffsetDateTime inainte) {
         return f.getHomeTeamId() != null && f.getAwayTeamId() != null && f.getKickoff() != null
                 && f.getStatusShort() != null && GolstatConstants.FixtureStatus.TERMINAL.contains(f.getStatusShort())
-                && f.getKickoff().isBefore(inainte)
-                && (f.getRound() == null || !f.getRound().startsWith("Qualification"));
+                && f.getKickoff().isBefore(inainte);
     }
 
     /**

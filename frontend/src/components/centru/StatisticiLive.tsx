@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { EchipaDto, StatisticiMeci, StatisticiRepriza } from '../../api/types';
 import { numeEchipa } from '../../lib/echipa';
 import { BaraComparativa } from '../ui/BaraComparativa';
@@ -13,23 +13,23 @@ interface Rand {
   procent?: boolean;
 }
 
-interface StatisticiLiveProps {
-  gazde: EchipaDto;
-  oaspeti: EchipaDto;
+interface BareStatisticiProps {
   statistici: StatisticiMeci;
   /** Reprizele cu date; fara ele nu apar taburile. */
   reprize?: StatisticiRepriza[];
+  /** Randul cu echipele, intre taburi si bare (lipseste cand antetul le arata deja). */
+  antet?: ReactNode;
 }
 
-/** Statisticile reale dintr-un meci (live sau finalizat), ca bare comparative gazde vs oaspeti; pe meci sau pe repriza. */
-export function StatisticiLive({ gazde, oaspeti, statistici, reprize = [] }: StatisticiLiveProps) {
+/** Barele comparative gazde vs oaspeti ale unui meci, pe meci sau pe repriza; `null` fara date. */
+export function BareStatistici({ statistici, reprize = [], antet }: BareStatisticiProps) {
   const [tab, setTab] = useState('meci');
   const repriza = reprize.find((r) => `r${r.repriza}` === tab);
   const sursa = repriza ?? statistici;
   const g = sursa.gazde;
   const o = sursa.oaspeti;
 
-  if (!g && !o) {
+  if (!statistici.gazde && !statistici.oaspeti && !g && !o) {
     return null;
   }
 
@@ -47,9 +47,7 @@ export function StatisticiLive({ gazde, oaspeti, statistici, reprize = [] }: Sta
   ].filter((rand) => rand.gazde != null || rand.oaspeti != null);
 
   return (
-    <Card className="p-5">
-      <h2 className="text-base font-bold text-ink">Statistici meci</h2>
-
+    <>
       {reprize.length > 0 && (
         <Taburi
           varianta="pilule"
@@ -63,18 +61,10 @@ export function StatisticiLive({ gazde, oaspeti, statistici, reprize = [] }: Sta
         />
       )}
 
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink">
-          <TeamLogo nume={gazde.nume} logo={gazde.logo} size={22} />
-          <span className="truncate">{numeEchipa(gazde)}</span>
-        </span>
-        <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink">
-          <span className="truncate">{numeEchipa(oaspeti)}</span>
-          <TeamLogo nume={oaspeti.nume} logo={oaspeti.logo} size={22} />
-        </span>
-      </div>
+      {antet}
 
       <div className="mt-4 space-y-3.5">
+        {randuri.length === 0 && <p className="text-center text-xs italic text-ink2">Fără date pentru această repriză.</p>}
         {randuri.map((rand) => (
           <BaraComparativa
             key={rand.eticheta}
@@ -85,6 +75,43 @@ export function StatisticiLive({ gazde, oaspeti, statistici, reprize = [] }: Sta
           />
         ))}
       </div>
+    </>
+  );
+}
+
+interface StatisticiLiveProps {
+  gazde: EchipaDto;
+  oaspeti: EchipaDto;
+  statistici: StatisticiMeci;
+  /** Reprizele cu date; fara ele nu apar taburile. */
+  reprize?: StatisticiRepriza[];
+}
+
+/** Statisticile reale dintr-un meci (live sau finalizat), ca bare comparative gazde vs oaspeti; pe meci sau pe repriza. */
+export function StatisticiLive({ gazde, oaspeti, statistici, reprize = [] }: StatisticiLiveProps) {
+  if (!statistici.gazde && !statistici.oaspeti) {
+    return null;
+  }
+
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold text-ink">Statistici meci</h2>
+      <BareStatistici
+        statistici={statistici}
+        reprize={reprize}
+        antet={
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink">
+              <TeamLogo nume={gazde.nume} logo={gazde.logo} size={22} />
+              <span className="truncate">{numeEchipa(gazde)}</span>
+            </span>
+            <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink">
+              <span className="truncate">{numeEchipa(oaspeti)}</span>
+              <TeamLogo nume={oaspeti.nume} logo={oaspeti.logo} size={22} />
+            </span>
+          </div>
+        }
+      />
     </Card>
   );
 }

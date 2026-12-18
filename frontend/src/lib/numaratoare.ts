@@ -1,4 +1,10 @@
-import type { CodPiata, NumaratoareDto, NumaratoarePiataDto, SetNumaratoare } from '../api/types';
+import type {
+  AvertismentNumaratoare,
+  CodPiata,
+  NumaratoareDto,
+  NumaratoarePiataDto,
+  SetNumaratoare,
+} from '../api/types';
 
 /** Câte meciuri are un set complet (regula ultimelor 7). */
 export const FEREASTRA_NUMARATOARE = 7;
@@ -62,6 +68,39 @@ export function textAvertismente(n: NumaratoareDto): string[] {
 
 export function areAvertismente(n: NumaratoareDto): boolean {
   return n.avertismente.length > 0;
+}
+
+/** Pragurile avertismentelor, oglinda constantelor din `Numaratoare.java`. */
+const MIN_REUSITE = 5;
+const DIVERGENTA_MAXIMA = 0.15;
+
+/**
+ * Numărătoarea unui interval „peste X și sub Y”, din cele două numărători „peste” ale aceleiași piețe: ele
+ * numără aceleași meciuri, deci reușite(interval) = reușite(peste X) − reușite(peste Y) pe fiecare set.
+ * `jos` = `null` când intervalul începe de la 0 (orice meci trece limita de jos).
+ * `probabilitate` = procentul modelului, pentru avertismentul de divergență; lipsă la piețele fără model.
+ */
+export function numaratoareInterval(
+  jos: NumaratoareDto | null,
+  sus: NumaratoareDto | null | undefined,
+  probabilitate?: number,
+): NumaratoareDto | undefined {
+  if (!sus) return undefined;
+  const seturi = sus.seturi.map((s) => {
+    const peste = jos ? (jos.seturi.find((x) => x.set === s.set)?.reusite ?? 0) : s.total;
+    return { set: s.set, reusite: peste - s.reusite, total: s.total };
+  });
+  const reusite = seturi.reduce((t, s) => t + s.reusite, 0);
+  const total = seturi.reduce((t, s) => t + s.total, 0);
+  const procent = total > 0 ? reusite / total : null;
+  const avertismente: AvertismentNumaratoare[] = [];
+  if (seturi.some((s) => s.total < FEREASTRA_NUMARATOARE)) avertismente.push('SET_INCOMPLET');
+  if (seturi.some((s) => s.total > 0 && s.reusite * FEREASTRA_NUMARATOARE < MIN_REUSITE * s.total)) {
+    avertismente.push('SUB_5_DIN_7');
+  }
+  if (procent == null) avertismente.push('FARA_MECIURI');
+  else if (probabilitate != null && Math.abs(probabilitate - procent) > DIVERGENTA_MAXIMA + 1e-9) avertismente.push('DIVERGENTA_MODEL');
+  return { reusite, total, procent, seturi, avertismente };
 }
 
 /** Numărătoarea unei piețe a meciului, după aceeași cheie (piață, linie) ca lista de piețe. */

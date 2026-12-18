@@ -110,7 +110,7 @@ export function BadgeNumaratoare({ numaratoare: n, className = '' }: { numaratoa
             </span>
           )}
           <span className="mt-2 block text-[11px] text-ink2">
-            Ultimele 7 meciuri ale fiecărei echipe, doar din competiția și sezonul acestui meci.
+            Ultimele 7 meciuri ale {n.seturi.length === 1 ? 'echipei' : 'fiecărei echipe'}, după filtrele alese (competiție și teren).
           </span>
         </span>
       )}

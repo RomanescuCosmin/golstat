@@ -40,6 +40,26 @@ describe('IntervalGoluri', () => {
     expect(screen.getByText('Între 3 și 6 goluri')).toBeInTheDocument();
   });
 
+  test('numaratoarea se recalculeaza la schimbarea limitelor', async () => {
+    const totaluri = [interval.totaluriGazde, interval.totaluriOaspeti];
+    const numaratori = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5].map((linie) => {
+      const seturi = totaluri.map((t, i) => ({
+        set: i === 0 ? ('GA' as const) : ('OD' as const), reusite: t.filter((x) => x > linie).length, total: t.length,
+      }));
+      const reusite = seturi[0].reusite + seturi[1].reusite;
+      return { piata: 'GOLURI_PESTE' as const, linie,
+        numaratoare: { reusite, total: 12, procent: reusite / 12, seturi, avertismente: [] } };
+    });
+    render(<IntervalGoluri interval={interval} gazde={gazde} oaspeti={oaspeti} numaratori={numaratori} />);
+    expect(screen.getByRole('button', { name: /^Numărătoare 8\/12/ })).toBeInTheDocument();
+
+    await alege('De la', '0');
+    expect(screen.getByRole('button', { name: /^Numărătoare 10\/12/ })).toBeInTheDocument();
+    await alege('De la', '2');
+    await alege('Până la', '2');
+    expect(screen.getByRole('button', { name: /^Numărătoare 3\/12/ })).toBeInTheDocument();
+  });
+
   test('„Până la” nu ofera valori sub „De la”', async () => {
     render(<IntervalGoluri interval={interval} gazde={gazde} oaspeti={oaspeti} />);
     await userEvent.click(screen.getByRole('button', { name: 'Până la' }));
