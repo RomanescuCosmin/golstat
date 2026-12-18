@@ -4,6 +4,7 @@ import { ThemeToggle } from '../ui/ThemeToggle';
 import { ButonIcon } from '../ui/ButonIcon';
 import { IconChevronRight, IconUser, IconX } from '../ui/icons';
 import { CardPro } from './CardPro';
+import { FUNCTII } from '../../config/functii';
 import { IN_BARA_JOS, SECTIUNI } from './navigatie';
 
 /** Foaia „Mai mult": sectiunile care nu incap in bara, ca lista de carduri mari, plus profilul si PRO. */
@@ -56,14 +57,18 @@ export function MeniuMaiMult({ onInchide, activa }: { onInchide: () => void; act
               />
             </li>
           ))}
-          <li>
-            <CardMeniu to="/profil" icon={IconUser} titlu="Profil" descriere="Contul tău și golstat PRO" onClick={onInchide} />
-          </li>
+          {FUNCTII.autentificare && (
+            <li>
+              <CardMeniu to="/profil" icon={IconUser} titlu="Profil" descriere="Contul tău și golstat PRO" onClick={onInchide} />
+            </li>
+          )}
         </ul>
 
-        <div className="my-4">
-          <CardPro compact />
-        </div>
+        {FUNCTII.premium && (
+          <div className="my-4">
+            <CardPro compact />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -154,13 +159,17 @@ export function MeniuLateral({ onInchide, activa }: { onInchide: () => void; act
               />
             </li>
           ))}
-          <li>
-            <CardMeniu to="/profil" icon={IconUser} titlu="Profil" descriere="Contul tău și golstat PRO" onClick={onInchide} />
-          </li>
+          {FUNCTII.autentificare && (
+            <li>
+              <CardMeniu to="/profil" icon={IconUser} titlu="Profil" descriere="Contul tău și golstat PRO" onClick={onInchide} />
+            </li>
+          )}
         </ul>
-        <div className="mt-4">
-          <CardPro compact />
-        </div>
+        {FUNCTII.premium && (
+          <div className="mt-4">
+            <CardPro compact />
+          </div>
+        )}
       </div>
     </div>
   );

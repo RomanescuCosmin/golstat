@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { LinkJucator } from '../ui/LinkJucator';
 import { getJucatoriEchipa, getRezultateEchipa, getUrmatoareEchipa } from '../../api/client';
 import type { JucatorSezon, MeciForma, MeciScurt } from '../../api/types';
 import { formatData, formatOra } from '../../lib/format';
@@ -183,13 +184,13 @@ export function TabJucatori({ teamId, sezon }: { teamId: number; sezon?: number 
             {lista.map((j) => (
               <tr key={j.playerId}>
                 <td className="px-4 py-2">
-                  <Link to={`/jucator/${j.playerId}`} className="flex items-center gap-2 hover:text-primary">
+                  <LinkJucator playerId={j.playerId} className="flex items-center gap-2 hover:text-primary">
                     <TeamLogo nume={j.nume} logo={j.foto} size={26} />
                     <span>
                       <span className="block font-semibold text-ink">{j.nume ?? `Jucător #${j.playerId}`}</span>
                       {j.pozitie && <span className="block text-[11px] text-ink2">{POZITII[j.pozitie] ?? j.pozitie}</span>}
                     </span>
-                  </Link>
+                  </LinkJucator>
                 </td>
                 {COLOANE.map((c) => (
                   <td

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { LinkJucator } from '../ui/LinkJucator';
 import type { JucatorStat, TopJucatori as TopJucatoriData } from '../../api/types';
 import { useCountUp } from '../../hooks/useCountUp';
 import { Card } from '../ui/Card';
@@ -46,9 +46,9 @@ function CardJucator({ titlu, jucator, unitate, icon, titluClass = 'text-ink2' }
     </Card>
   );
   return jucator.playerId != null ? (
-    <Link to={`/jucator/${jucator.playerId}`} className="block">
+    <LinkJucator playerId={jucator.playerId} className="block">
       {continut}
-    </Link>
+    </LinkJucator>
   ) : (
     continut
   );

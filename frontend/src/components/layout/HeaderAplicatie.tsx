@@ -5,6 +5,7 @@ import { IconArrowLeft, IconMeniu, IconSearch, IconX } from '../ui/icons';
 import { MingeGolStat } from '../ui/MingeGolStat';
 import { Cautare } from './Cautare';
 import { ContUtilizator } from './ContUtilizator';
+import { FUNCTII } from '../../config/functii';
 import { MeniuLateral } from './MeniuMaiMult';
 import { antetRuta, LATIME_COLOANA, sectiuneActiva } from './navigatie';
 
@@ -63,9 +64,11 @@ export function HeaderAplicatie() {
           <ButonIcon eticheta="Caută" onClick={() => setCautare(true)}>
             <IconSearch width={20} height={20} />
           </ButonIcon>
-          <span className="ml-1">
-            <ContUtilizator />
-          </span>
+          {FUNCTII.autentificare && (
+            <span className="ml-1">
+              <ContUtilizator />
+            </span>
+          )}
 
           {cautare && (
             <div className="absolute inset-0 z-40 flex items-center gap-2 bg-bg px-3">
