@@ -1,0 +1,11 @@
+**/build
+**/.gradle
+frontend
+docs
+scripts
+infra
+.git
+.idea
+*.log
+.env
+.env.*
