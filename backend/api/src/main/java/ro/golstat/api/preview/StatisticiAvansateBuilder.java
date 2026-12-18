@@ -59,7 +59,7 @@ public final class StatisticiAvansateBuilder {
     public static final double[] LINII_ECHIPA_CORNERE = {2.5, 3.5, 4.5, 5.5};
     public static final double[] LINII_ECHIPA_CARTONASE = {0.5, 1.5, 2.5};
     public static final double[] LINII_ECHIPA_GOLURI = {0.5, 1.5, 2.5};
-    public static final double[] LINII_REPRIZA_CORNERE = {2.5, 3.5, 4.5, 5.5, 6.5};
+    public static final double[] LINII_REPRIZA_CORNERE = {2.5, 3.5, 4.5, 5.5, 6.5, 7.5};
     public static final double[] LINII_REPRIZA_ECHIPA_CORNERE = {1.5, 2.5};
     /** Intervalele de goluri merg pana la 6; ultima pozitie a distributiei = „7 sau mai multe”. */
     public static final int MAXIM_INTERVAL_GOLURI = 6;

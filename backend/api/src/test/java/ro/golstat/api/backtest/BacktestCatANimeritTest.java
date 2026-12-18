@@ -363,6 +363,9 @@ class BacktestCatANimeritTest {
             case GG -> m.gG() > 0 && m.gO() > 0;
             case NG -> !(m.gG() > 0 && m.gO() > 0);
             case PAUZA_SAU_FINAL_EGAL -> pauzaSauFinal(m);
+            case ORICARE_REPRIZA_GAZDE -> PieteNumarate.oricareRepriza(m.htG(), m.htO(), m.gG(), m.gO(), 1);
+            case ORICARE_REPRIZA_EGAL_GAZDE, ORICARE_REPRIZA_EGAL_OASPETI -> PieteNumarate.oricareRepriza(m.htG(), m.htO(), m.gG(), m.gO(), 0);
+            case ORICARE_REPRIZA_OASPETI -> PieteNumarate.oricareRepriza(m.htG(), m.htO(), m.gG(), m.gO(), -1);
             case GOLURI_GAZDE_PESTE -> m.gG() > l;
             case GOLURI_OASPETI_PESTE -> m.gO() > l;
             case GOLURI_REPRIZA1_PESTE -> m.htG() == null || m.htO() == null ? null : m.htG() + m.htO() > l;

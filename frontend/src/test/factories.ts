@@ -714,6 +714,20 @@ export function clasamentDetaliat(over: Partial<ClasamentDetaliat> = {}): Clasam
   };
 }
 
+/** Numărătoare pe filtrul acasă / deplasare: gazdele și oaspeții, câte 7 meciuri. */
+export function numaratoareDin7(gazde: number, oaspeti: number): NumaratoareDto {
+  return numaratoare({
+    reusite: gazde + oaspeti,
+    total: 14,
+    procent: (gazde + oaspeti) / 14,
+    seturi: [
+      { set: 'GA', reusite: gazde, total: 7 },
+      { set: 'OD', reusite: oaspeti, total: 7 },
+    ],
+    avertismente: [],
+  });
+}
+
 /** Controlul utilizatorului: Lecce – Atalanta, cornere Lecce peste 3.5 = 19/24. */
 export function numaratoare(over: Partial<NumaratoareDto> = {}): NumaratoareDto {
   return {

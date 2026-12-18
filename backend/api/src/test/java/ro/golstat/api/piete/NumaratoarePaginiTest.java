@@ -10,6 +10,7 @@ import ro.golstat.api.entity.Team;
 import ro.golstat.api.numaratoare.NumaratoareDto;
 import ro.golstat.api.numaratoare.NumaratoareDto.SetDto;
 import ro.golstat.api.numaratoare.NumaratoarePiataDto;
+import ro.golstat.api.numaratoare.PieteNumarate;
 import ro.golstat.api.piete.PieteZileDto.CotaPiataDto;
 import ro.golstat.api.piete.PieteZileDto.MeciPieteDto;
 import ro.golstat.api.preview.MatchPreviewService;
@@ -69,9 +70,9 @@ class NumaratoarePaginiTest {
     }
 
     private void lecce(boolean faraLocatie, Mod mod, int reusite, int total, List<SetDto> seturi) {
-        NumaratoareDto pePiete = cota(meciPiete(piete.piete(3, false, faraLocatie, mod)),
+        NumaratoareDto pePiete = cota(meciPiete(piete.piete(3, true, faraLocatie, mod)),
                 CodPiata.CORNERE_GAZDE_PESTE, 3.5).numaratoare();
-        NumaratoareDto peMeci = numaratoare(preview.previzualizare(MECI, false, faraLocatie, mod),
+        NumaratoareDto peMeci = numaratoare(preview.previzualizare(MECI, true, faraLocatie, mod),
                 CodPiata.CORNERE_GAZDE_PESTE, 3.5);
 
         assertNotNull(pePiete, mod.name());
@@ -85,13 +86,25 @@ class NumaratoarePaginiTest {
     @Test
     void piataOaspetilor_GAGTsuntCeAuPrimitGazdele() {
         // Atalanta peste 3.5 cornere: OD/OT ce a obtinut Atalanta (5 in toate), GA/GT ce a primit Lecce (4 la fiecare)
-        NumaratoareDto n = cota(meciPiete(piete.piete(3, false, false, Mod.PATRU_SETURI)),
+        NumaratoareDto n = cota(meciPiete(piete.piete(3, true, false, Mod.PATRU_SETURI)),
                 CodPiata.CORNERE_OASPETI_PESTE, 3.5).numaratoare();
 
         assertEquals(List.of(new SetDto("GA", 5, 5), new SetDto("GT", 7, 7), new SetDto("OD", 5, 5),
                 new SetDto("OT", 7, 7)), n.seturi());
         assertEquals(List.of(new SetDto("GA", 5, 5), new SetDto("OD", 5, 5)),
-                cota(meciPiete(piete.piete(3)), CodPiata.CORNERE_OASPETI_PESTE, 3.5).numaratoare().seturi());
+                cota(meciPiete(piete.piete(3, true)), CodPiata.CORNERE_OASPETI_PESTE, 3.5).numaratoare().seturi());
+    }
+
+    @Test
+    void toateCompetitiile_numaratoareaIaSiCupaSiSezonulTrecut_peAmbelePagini() {
+        // Lecce acasa, din orice competitie: cupa (1), Serie A (6, 5, 10, 4, 2), sezonul trecut (0) → peste 3.5 = 4/7
+        NumaratoareDto pePiete = cota(meciPiete(piete.piete(3, false, false, Mod.LOCATIE)),
+                CodPiata.CORNERE_GAZDE_PESTE, 3.5).numaratoare();
+        NumaratoareDto peMeci = numaratoare(preview.previzualizare(MECI, false, false, Mod.LOCATIE),
+                CodPiata.CORNERE_GAZDE_PESTE, 3.5);
+
+        assertEquals(new SetDto("GA", 4, 7), pePiete.seturi().get(0));
+        assertEquals(pePiete, peMeci);
     }
 
     @Test
@@ -101,6 +114,7 @@ class NumaratoarePaginiTest {
                 MeciPieteDto m = meciPiete(piete.piete(3, doarCompetitia, faraLocatie));
                 PrevizualizareMeciDto p = preview.previzualizare(MECI, doarCompetitia, faraLocatie);
                 Map<String, NumaratoareDto> peMeci = p.numaratoare().stream()
+                        .filter(n -> !PieteNumarate.ORICARE_REPRIZA.contains(n.piata()))
                         .collect(Collectors.toMap(n -> n.piata() + "@" + n.linie(), NumaratoarePiataDto::numaratoare));
                 List<CotaPiataDto> cuNumaratoare = m.piete().stream().filter(c -> c.numaratoare() != null).toList();
 

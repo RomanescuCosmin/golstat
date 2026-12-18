@@ -2,11 +2,14 @@ import type { EchipaDto, FereastraFormaDto, FormaEchipaDto } from '../../api/typ
 import { numeEchipa } from '../../lib/echipa';
 import { Card } from '../ui/Card';
 import { TeamLogo } from '../ui/TeamLogo';
+import { useModalMeci } from './ModalMeci';
 import { RandMeciForma } from './RandMeciForma';
 
 function RandFereastra({ eticheta, fereastra, echipa }: { eticheta: string; fereastra: FereastraFormaDto; echipa: EchipaDto }) {
+  const { deschide, modala } = useModalMeci();
   return (
     <div>
+      {modala}
       <div className="mb-1 flex items-baseline justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-ink2">{eticheta}</span>
         {fereastra.meciuri.length > 0 && (
@@ -20,7 +23,7 @@ function RandFereastra({ eticheta, fereastra, echipa }: { eticheta: string; fere
       ) : (
         <ul className="divide-y divide-line">
           {fereastra.meciuri.map((meci, i) => (
-            <RandMeciForma key={`${meci.data}-${i}`} meci={meci} echipa={echipa} />
+            <RandMeciForma key={`${meci.data}-${i}`} meci={meci} echipa={echipa} onDeschide={deschide} />
           ))}
         </ul>
       )}

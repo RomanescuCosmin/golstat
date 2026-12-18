@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 import type {
+  CodPiata,
   EchipaDto,
   FrecventaDto,
   GgDto,
@@ -9,6 +10,7 @@ import type {
   MediiEchipaDto,
   PiataStatDto,
   RezultatStatisticiDto,
+  SetNumaratoare,
   StatisticiAvansateDto,
 } from '../../api/types';
 import { SectiuneStatistici } from './SectiuneStatistici';
@@ -222,6 +224,36 @@ describe('SectiuneStatistici — taburi pe piete', () => {
     expect(within(rand).getAllByText((_, el) => el?.textContent?.trim() === '✓ Da').length).toBeGreaterThan(0);
   });
 
+  test('Oricare repriza: fiecare echipa doar pe meciurile ei, procentul = numaratoarea', async () => {
+    const user = userEvent.setup();
+    const n = (piata: CodPiata, set: SetNumaratoare, reusite: number) => ({
+      piata, linie: null,
+      numaratoare: { reusite, total: 7, procent: reusite / 7, avertismente: [], seturi: [{ set, reusite, total: 7 }] },
+    });
+    // 1-0 la pauza, 2-1 la final: R1 gazde, R2 egal (1-1), oaspetii nicio repriza
+    randeaza(
+      statistici({
+        rezultat: { ...REZULTAT, echipe: rezultatEchipe({ goluriRepriza1Gazde: 1, goluriRepriza1Oaspeti: 0 }) },
+      }),
+      {
+        numaratoare: [
+          n('ORICARE_REPRIZA_GAZDE', 'GA', 5), n('ORICARE_REPRIZA_EGAL_GAZDE', 'GA', 4),
+          n('ORICARE_REPRIZA_OASPETI', 'OD', 0), n('ORICARE_REPRIZA_EGAL_OASPETI', 'OD', 6),
+        ],
+      },
+    );
+    await tab(user, 'Câștigă oricare repriză');
+    const [gazde, oaspeti] = screen.getAllByText(/Câștigă o repriză/).map((e) => e.closest('.py-2') as HTMLElement);
+    expect(gazde).toHaveTextContent('71%');
+    expect(gazde).toHaveTextContent('5/7');
+    expect(gazde).toHaveTextContent('✓ Da');
+    expect(oaspeti).toHaveTextContent('0%');
+    expect(oaspeti).toHaveTextContent('0/7');
+    expect(oaspeti).toHaveTextContent('✓ Nu');
+    expect(screen.getAllByText(/Egal într-o repriză/)).toHaveLength(2);
+    expect(screen.queryByText(/adversarii lui/)).not.toBeInTheDocument();
+  });
+
   test('comutatorul de competitie anunta alegerea', async () => {
     const user = userEvent.setup();
     const alegeri: string[] = [];
@@ -243,7 +275,7 @@ describe('SectiuneStatistici — cornere pe reprize: peste 2.5 … 5.5 si sub 6.
           linie(5.5, 0.383),
           { ...linie(6.5, 0.237), gazdeLocatie: f(1, 7), oaspetiLocatie: f(2, 6) },
         ]),
-        repriza2: piata([linie(2.5, 0.9), linie(6.5, 0.3)]),
+        repriza2: piata([linie(2.5, 0.9), linie(6.5, 0.3), linie(7.5, 0.2)]),
       },
     });
 
@@ -260,6 +292,7 @@ describe('SectiuneStatistici — cornere pe reprize: peste 2.5 … 5.5 si sub 6.
     expect(r1.getByText(/^Sub 6.5 cornere/)).toBeInTheDocument();
     expect(r1.queryByText(/^Peste 6.5 cornere/)).toBeNull();
     expect(within(card('Cornere în repriza 2')).getByText(/^Sub 6.5 cornere/)).toBeInTheDocument();
+    expect(within(card('Cornere în repriza 2')).queryByText(/7.5 cornere/)).toBeNull();
   });
 
   test('„Sub 6.5" = 1 − P(peste 6.5) si frecventele inversate', async () => {

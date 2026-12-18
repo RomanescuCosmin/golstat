@@ -76,17 +76,23 @@ public final class Numaratoare {
     /** Ca mai sus, dar intra in numaratoare doar seturile modului (LOCATIE: GA + OD, GENERAL: GT + OT). */
     public static <T> Rezultat numara(Mod mod, List<T> ga, List<T> gt, List<T> od, List<T> ot,
                                       Function<? super T, Boolean> reusita) {
+        return numara(mod, EnumSet.allOf(Set.class), ga, gt, od, ot, reusita);
+    }
+
+    /** Ca mai sus, dar din seturile modului raman doar cele {@code permise} (ex. GA/GT = doar meciurile gazdelor). */
+    public static <T> Rezultat numara(Mod mod, java.util.Set<Set> permise, List<T> ga, List<T> gt, List<T> od,
+                                      List<T> ot, Function<? super T, Boolean> reusita) {
         List<RezultatSet> seturi = new ArrayList<>(4);
-        if (mod != Mod.GENERAL) {
+        if (mod != Mod.GENERAL && permise.contains(Set.GA)) {
             seturi.add(set(Set.GA, ga, reusita));
         }
-        if (mod != Mod.LOCATIE) {
+        if (mod != Mod.LOCATIE && permise.contains(Set.GT)) {
             seturi.add(set(Set.GT, gt, reusita));
         }
-        if (mod != Mod.GENERAL) {
+        if (mod != Mod.GENERAL && permise.contains(Set.OD)) {
             seturi.add(set(Set.OD, od, reusita));
         }
-        if (mod != Mod.LOCATIE) {
+        if (mod != Mod.LOCATIE && permise.contains(Set.OT)) {
             seturi.add(set(Set.OT, ot, reusita));
         }
         int reusite = 0;

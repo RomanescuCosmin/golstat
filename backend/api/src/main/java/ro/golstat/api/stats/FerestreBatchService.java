@@ -116,9 +116,9 @@ public class FerestreBatchService {
                             faraLocatie ? null : MatchLocation.AWAY, fereastra),
                     gazde.mostre(), oaspeti.mostre(),
                     IncarcareNumaratoare.dinIstoric(istoricPerEchipa.getOrDefault(f.getHomeTeamId(), List.of()), f,
-                            statsPerMeci, reprizePerMeci),
+                            !doarCompetitia, statsPerMeci, reprizePerMeci),
                     IncarcareNumaratoare.dinIstoric(istoricPerEchipa.getOrDefault(f.getAwayTeamId(), List.of()), f,
-                            statsPerMeci, reprizePerMeci)));
+                            !doarCompetitia, statsPerMeci, reprizePerMeci)));
         }
         return out;
     }

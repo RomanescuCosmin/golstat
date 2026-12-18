@@ -3,6 +3,7 @@ import { numaratoare } from '../test/factories';
 import {
   cautaNumaratoare,
   esantionMinim,
+  numaratoareInterval,
   textAvertismente,
   textEsantion,
   textNumaratoare,
@@ -73,6 +74,42 @@ describe('numaratoare', () => {
     expect(textSeturi(n)).toBe('GA 4/6 · OD 4/6');
     expect(textEsantion(n)).toBe('eșantion de 6 meciuri');
     expect(textAvertismente(n)).toEqual(['Sub 7 meciuri în gazdele acasă (6), oaspeții în deplasare (6).', 'Sub 5 din 7 în gazdele acasă 4/6, oaspeții în deplasare 4/6.']);
+  });
+
+  describe('numaratoareInterval', () => {
+    const n = (ga: number, od: number, total = 7) =>
+      numaratoare({
+        reusite: ga + od,
+        total: 2 * total,
+        seturi: [
+          { set: 'GA', reusite: ga, total },
+          { set: 'OD', reusite: od, total },
+        ],
+        avertismente: [],
+      });
+
+    it('peste X si sub Y = diferenta reusitelor, pe fiecare set', () => {
+      const r = numaratoareInterval(n(7, 6), n(2, 1), 0.7)!;
+      expect(textSeturi(r)).toBe('GA 5/7 · OD 5/7');
+      expect(textNumaratoare(r)).toBe('10/14');
+      expect(r.procent).toBeCloseTo(10 / 14, 10);
+      expect(r.avertismente).toEqual([]);
+    });
+
+    it('de la 0: orice meci trece limita de jos', () => {
+      expect(textNumaratoare(numaratoareInterval(null, n(2, 1), 0.8)!)).toBe('11/14');
+    });
+
+    it('avertismentele se recalculeaza pe interval', () => {
+      expect(numaratoareInterval(n(4, 5, 6), n(2, 1, 6), 0.9)!.avertismente).toEqual([
+        'SET_INCOMPLET', 'SUB_5_DIN_7', 'DIVERGENTA_MODEL',
+      ]);
+      expect(numaratoareInterval(null, n(0, 0, 0), 0.5)!.avertismente).toEqual(['SET_INCOMPLET', 'FARA_MECIURI']);
+    });
+
+    it('fara numaratoarea liniei de sus → nimic', () => {
+      expect(numaratoareInterval(n(7, 6), undefined, 0.5)).toBeUndefined();
+    });
   });
 
   it('seturile in cuvinte, pentru detaliu si tooltip', () => {

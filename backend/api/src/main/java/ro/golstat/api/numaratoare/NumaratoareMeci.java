@@ -7,14 +7,17 @@ import ro.golstat.api.piete.CodPiata;
 import ro.golstat.stats.numaratoare.Numaratoare;
 import ro.golstat.stats.numaratoare.Numaratoare.Rezultat;
 
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Numaratoarea unui meci pe orice piata: GA/GT din istoricul gazdelor, OD/OT din al oaspetilor, ambele doar din
  * liga si sezonul meciului, cele mai noi primele. Pietele de echipa: in GA/GT ce a OBTINUT echipa-subiect, in
- * OD/OT ce a PRIMIT adversarul ei (si invers la pietele oaspetilor).
+ * OD/OT ce a PRIMIT adversarul ei (si invers la pietele oaspetilor). Exceptie: cartonasele pe echipa se numara
+ * doar pe meciurile echipei-subiect.
  */
 public final class NumaratoareMeci {
 
@@ -65,7 +68,10 @@ public final class NumaratoareMeci {
 
     private Rezultat numara(Definitie d, double linie) {
         long subiect = d.latura() == Latura.OASPETI ? oaspeti : gazde;
-        return Numaratoare.numara(mod,
+        Set<Numaratoare.Set> seturi = !d.doarEchipa() ? EnumSet.allOf(Numaratoare.Set.class)
+                : d.latura() == Latura.OASPETI ? EnumSet.of(Numaratoare.Set.OD, Numaratoare.Set.OT)
+                : EnumSet.of(Numaratoare.Set.GA, Numaratoare.Set.GT);
+        return Numaratoare.numara(mod, seturi,
                 orientate(istoricGazde.stream().filter(m -> m.gazde() == gazde).toList(), gazde, subiect),
                 orientate(istoricGazde, gazde, subiect),
                 orientate(istoricOaspeti.stream().filter(m -> m.oaspeti() == oaspeti).toList(), oaspeti, subiect),

@@ -18,11 +18,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Incarcarea datelor de numaratoare din baza: istoricul ambelor echipe in liga+sezonul meciului (calea per meci)
+ * Incarcarea datelor de numaratoare din baza: istoricul ambelor echipe dupa filtrul de competitie (calea per meci)
  * si meciurile ligilor pentru rata ligii (ambele cai, un singur query pentru toate ligile).
  */
 public final class IncarcareNumaratoare {
@@ -32,17 +31,6 @@ public final class IncarcareNumaratoare {
     private static final int BUCATA = 1000;
     private static final List<String> TERMINAL = List.copyOf(GolstatConstants.FixtureStatus.TERMINAL);
 
-    /**
-     * Cupele nationale (FA Cup, EFL Cup, DFB Pokal, Coppa Italia, Copa del Rey): o echipa are acolo 1–3 meciuri pe
-     * sezon, deci numaratoarea lor ia ultimele meciuri din orice competitie. Campionatele si cupele europene
-     * raman pe liga+sezonul meciului.
-     */
-    public static final Set<Long> CUPE_NATIONALE = Set.of(45L, 48L, 81L, 137L, 143L);
-
-    public static boolean esteCupaNationala(Long liga) {
-        return liga != null && CUPE_NATIONALE.contains(liga);
-    }
-
     private IncarcareNumaratoare() {
     }
 
@@ -50,16 +38,9 @@ public final class IncarcareNumaratoare {
         return liga + ":" + sezon;
     }
 
-    /** Numaratoarea implicita a unui meci: liga+sezonul lui; la cupele nationale, orice competitie. */
-    public static NumaratoareMeci pentruMeci(FixtureRepository fixtures, FixtureTeamStatsRepository teamStats,
-                                             FixtureTeamHalfStatsRepository halfStats, Fixture meci,
-                                             Numaratoare.Mod mod) {
-        return pentruMeci(fixtures, teamStats, halfStats, meci, mod, esteCupaNationala(meci.getLeagueId()));
-    }
-
     /**
-     * {@code toateCompetitiile}: ultimele meciuri ale echipelor din orice competitie (la cupele nationale, filtrul
-     * „Toate competitiile“) — acolo liga+sezonul ar da doar cele 1–2 meciuri de cupa.
+     * {@code toateCompetitiile} = filtrul „Toate competitiile“: ultimele meciuri ale echipelor din orice competitie;
+     * altfel doar din liga+sezonul meciului (filtrul „Doar competitia“).
      */
     public static NumaratoareMeci pentruMeci(FixtureRepository fixtures, FixtureTeamStatsRepository teamStats,
                                              FixtureTeamHalfStatsRepository halfStats, Fixture meci,
@@ -93,13 +74,13 @@ public final class IncarcareNumaratoare {
 
     /**
      * Din istoricul (orice competitie, cele mai noi primele) deja incarcat al unei echipe, meciurile eligibile
-     * pentru numaratoarea lui {@code meci} — calea in bloc, fara query-uri.
+     * pentru numaratoarea lui {@code meci} dupa filtrul de competitie — calea in bloc, fara query-uri.
      */
-    public static List<MeciNumarat> dinIstoric(List<Fixture> istoric, Fixture meci,
+    public static List<MeciNumarat> dinIstoric(List<Fixture> istoric, Fixture meci, boolean toateCompetitiile,
                                                Map<Long, Map<Long, FixtureTeamStats>> statistici,
                                                Map<Long, Map<String, FixtureTeamHalfStats>> reprize) {
         return meciuri(istoric.stream()
-                .filter(f -> esteCupaNationala(meci.getLeagueId())
+                .filter(f -> toateCompetitiile
                         ? MeciNumarat.eligibilOriceCompetitie(f, meci.getKickoff())
                         : MeciNumarat.eligibil(f, meci.getLeagueId(), meci.getSeasonYear(), meci.getKickoff()))
                 .limit(ISTORIC_SEZON)

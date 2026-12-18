@@ -136,18 +136,18 @@ class PieteZileServiceTest {
     }
 
     @Test
-    void cornerePeReprize_liniile2_5pana6_5() {
+    void cornerePeReprize_liniile2_5pana7_5() {
         StatisticiAvansateDto s = preview.previzualizare(primulMeci(piete.piete(3)).fixtureId()).statistici();
-        assertEquals(List.of(2.5, 3.5, 4.5, 5.5, 6.5),
+        assertEquals(List.of(2.5, 3.5, 4.5, 5.5, 6.5, 7.5),
                 s.cornereReprize().repriza1().linii().stream().map(LinieDto::linie).toList());
-        assertEquals(List.of(2.5, 3.5, 4.5, 5.5, 6.5),
+        assertEquals(List.of(2.5, 3.5, 4.5, 5.5, 6.5, 7.5),
                 s.cornereReprize().repriza2().linii().stream().map(LinieDto::linie).toList());
     }
 
     @Test
     void cornerePeReprize_subEsteComplementulLuiPeste() {
         MeciPieteDto meci = primulMeci(piete.piete(3));
-        for (double linie : new double[] {2.5, 6.5}) {
+        for (double linie : new double[] {2.5, 6.5, 7.5}) {
             double peste = cota(meci, CodPiata.CORNERE_REPRIZA1_PESTE, linie).probabilitate();
             double sub = cota(meci, CodPiata.CORNERE_REPRIZA1_SUB, linie).probabilitate();
             assertEquals(1.0, peste + sub, 1e-12, "peste + sub = 100% la linia " + linie);

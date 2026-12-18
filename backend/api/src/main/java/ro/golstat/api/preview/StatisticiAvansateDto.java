@@ -161,6 +161,8 @@ public record StatisticiAvansateDto(
     public record RezultatEchipeDto(
             int goluriGazde,
             int goluriOaspeti,
+            Integer goluriRepriza1Gazde,
+            Integer goluriRepriza1Oaspeti,
             Integer cornereGazde,
             Integer cornereOaspeti,
             Integer cartonaseGazde,

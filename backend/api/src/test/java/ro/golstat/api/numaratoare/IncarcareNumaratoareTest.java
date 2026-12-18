@@ -12,19 +12,19 @@ import ro.golstat.stats.numaratoare.Numaratoare;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** La cupele nationale numaratoarea ia ultimele meciuri din orice competitie; la campionate, liga+sezonul. */
+/** Numaratoarea urmeaza filtrul de competitie: „Toate competitiile“ = orice competitie, altfel liga+sezonul meciului. */
 class IncarcareNumaratoareTest {
 
-    private static final long DFB_POKAL = 81L;
+    private static final long CHAMPIONS_LEAGUE = 2L;
     private static final long BUNDESLIGA = 78L;
     private static final long FRANKFURT = 87L;
     private static final long DORTMUND = 92L;
@@ -35,12 +35,12 @@ class IncarcareNumaratoareTest {
     private final FixtureTeamHalfStatsRepository halfStats = mock(FixtureTeamHalfStatsRepository.class);
 
     @Test
-    void cupaNationala_numaraMeciurileDinToateCompetitiile() {
-        // Frankfurt: 1 meci de cupa + 4 de campionat in istoricul recent
+    void toateCompetitiile_numaraMeciurileDinOriceCompetitie() {
+        // Frankfurt: 1 meci de Champions League + 4 de campionat in istoricul recent
         List<Fixture> istoric = List.of(
                 meci(1, BUNDESLIGA, FRANKFURT, 10, 1),
                 meci(2, BUNDESLIGA, FRANKFURT, 11, 8),
-                meci(3, DFB_POKAL, 12, FRANKFURT, 15),
+                meci(3, CHAMPIONS_LEAGUE, 12, FRANKFURT, 15),
                 meci(4, BUNDESLIGA, FRANKFURT, 13, 22),
                 meci(5, BUNDESLIGA, FRANKFURT, 14, 29));
         when(fixtures.findRecentForTeam(anyLong(), any(), any(), any())).thenReturn(istoric);
@@ -48,24 +48,32 @@ class IncarcareNumaratoareTest {
         when(halfStats.findByFixtureIdIn(any())).thenReturn(List.<FixtureTeamHalfStats>of());
 
         NumaratoareMeci n = IncarcareNumaratoare.pentruMeci(fixtures, teamStats, halfStats,
-                meci(100, DFB_POKAL, FRANKFURT, DORTMUND, 0), Numaratoare.Mod.LOCATIE);
+                meci(100, CHAMPIONS_LEAGUE, FRANKFURT, DORTMUND, 0), Numaratoare.Mod.LOCATIE, true);
 
-        // GA = Frankfurt acasa: cele 4 meciuri de campionat, nu doar cupa
+        // GA = Frankfurt acasa: cele 4 meciuri de campionat, nu doar cele din Champions League
         assertEquals(4, n.rezultat(ro.golstat.api.piete.CodPiata.GOLURI_PESTE, 0.5).seturi().get(0).total());
     }
 
     @Test
-    void campionat_ramanePeLigaSiSezon_siCupeleNationaleSuntRecunoscute() {
-        assertTrue(IncarcareNumaratoare.esteCupaNationala(DFB_POKAL));
-        assertEquals(false, IncarcareNumaratoare.esteCupaNationala(BUNDESLIGA));
+    void doarCompetitia_ramanePeLigaSiSezon() {
         when(fixtures.findRecentForTeamInLeagueSeason(anyLong(), anyLong(), anyInt(), any(), any(), any()))
                 .thenReturn(List.of());
         when(teamStats.findByFixtureIdIn(any())).thenReturn(List.of());
 
         NumaratoareMeci n = IncarcareNumaratoare.pentruMeci(fixtures, teamStats, halfStats,
-                meci(100, BUNDESLIGA, FRANKFURT, DORTMUND, 0), Numaratoare.Mod.LOCATIE);
+                meci(100, CHAMPIONS_LEAGUE, FRANKFURT, DORTMUND, 0), Numaratoare.Mod.LOCATIE, false);
 
         assertEquals(0, n.rezultat(ro.golstat.api.piete.CodPiata.GOLURI_PESTE, 0.5).total());
+    }
+
+    @Test
+    void calificarile_intraLaToateCompetitiile_darNuLaDoarCompetitia() {
+        Fixture calificare = meci(1, CHAMPIONS_LEAGUE, FRANKFURT, 10, 1);
+        calificare.setRound("Qualification Round 1");
+        Fixture meci = meci(100, CHAMPIONS_LEAGUE, FRANKFURT, DORTMUND, 0);
+
+        assertEquals(1, IncarcareNumaratoare.dinIstoric(List.of(calificare), meci, true, Map.of(), Map.of()).size());
+        assertEquals(0, IncarcareNumaratoare.dinIstoric(List.of(calificare), meci, false, Map.of(), Map.of()).size());
     }
 
     private static Fixture meci(long id, long liga, long gazde, long oaspeti, int zileInUrma) {

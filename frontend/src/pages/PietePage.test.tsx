@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, getPieteZile } from '../api/client';
-import { cotaPiata, meciPiete, numaratoare, pieteZile, ziPiete } from '../test/factories';
+import { cotaPiata, meciPiete, numaratoare, numaratoareDin7, pieteZile, ziPiete } from '../test/factories';
 import { PietePage } from './PietePage';
 
 vi.mock('../api/client', async (importOriginal) => ({
@@ -454,7 +454,8 @@ describe('PietePage — perioada', () => {
 
 /** Un meci cu toate liniile de cornere pe repriza 1 (aceleasi cifre ca la City – Fulham). */
 function dateReprize() {
-  const r1 = (linie: number, p: number) => cotaPiata({ piata: 'CORNERE_REPRIZA1_PESTE', linie, probabilitate: p });
+  const r1 = (linie: number, p: number, gazde: number, oaspeti: number) =>
+    cotaPiata({ piata: 'CORNERE_REPRIZA1_PESTE', linie, probabilitate: p, numaratoare: numaratoareDin7(gazde, oaspeti) });
   return pieteZile({
     zile: [
       ziPiete({
@@ -465,7 +466,8 @@ function dateReprize() {
             gazde: { id: 1, nume: 'City', logo: null },
             oaspeti: { id: 2, nume: 'Fulham', logo: null },
             piete: [
-              r1(2.5, 0.875), r1(3.5, 0.734), r1(4.5, 0.558), r1(5.5, 0.383), r1(6.5, 0.237),
+              r1(2.5, 0.875, 7, 6), r1(3.5, 0.734, 6, 5), r1(4.5, 0.558, 4, 4),
+              r1(5.5, 0.383, 3, 3), r1(6.5, 0.237, 1, 2), r1(7.5, 0.133, 0, 2),
               cotaPiata({ piata: 'CORNERE_REPRIZA1_SUB', linie: 6.5, probabilitate: 0.763 }),
             ],
           }),
@@ -514,15 +516,15 @@ describe('PietePage — cornere pe reprize', () => {
     expect(screen.getByText('A doua repriză peste 1.5 goluri')).toBeInTheDocument();
   });
 
-  it('interval: implicit peste 2.5 si sub 6.5 = 64%, nu media (81%)', async () => {
+  it('interval: implicit peste 2.5 si sub 6.5 = exact numaratoarea, 10/14 = 71%', async () => {
     mockGet.mockResolvedValue(dateReprize());
     randeaza();
     await alegeTip('Interval cornere pe repriză');
 
     expect(chip('Peste')).toHaveTextContent('Peste 2.5');
     expect(chip('Sub')).toHaveTextContent('Sub 6.5');
-    expect(screen.getByText('64%')).toBeInTheDocument();
-    expect(screen.queryByText('81%')).not.toBeInTheDocument();
+    expect(screen.getByText('71%')).toBeInTheDocument();
+    expect(screen.getByText('10/14')).toBeInTheDocument();
     expect(screen.getByText('Repriza 1: peste 2.5 și sub 6.5 cornere')).toBeInTheDocument();
   });
 
@@ -534,14 +536,35 @@ describe('PietePage — cornere pe reprize', () => {
     await alegeOptiune('Peste', '3.5');
     await alegeOptiune('Sub', '5.5');
 
-    // 0.734 − 0.383 = 35.1%
-    expect(screen.getByText('35%')).toBeInTheDocument();
+    // 5/14
+    expect(screen.getByText('36%')).toBeInTheDocument();
     expect(screen.getByText('Repriza 1: peste 3.5 și sub 5.5 cornere')).toBeInTheDocument();
     const optiuniSub = await etichete('Sub');
-    expect(optiuniSub).toEqual(['4.5', '5.5', '6.5']);
+    expect(optiuniSub).toEqual(['4.5', '5.5', '6.5', '7.5']);
     const optiuniPeste = await etichete('Peste');
     expect(optiuniPeste).toEqual(['2.5', '3.5', '4.5']);
     expect(mockGet).toHaveBeenCalledTimes(1);
+
+    await alegeOptiune('Sub', '7.5');
+    // 9/14
+    expect(screen.getByText('64%')).toBeInTheDocument();
+    expect(screen.getByText('Repriza 1: peste 3.5 și sub 7.5 cornere')).toBeInTheDocument();
+  });
+
+  it('interval: la intrarea din alta piata porneste de la 2.5 – 6.5, nu de la liniile ramase', async () => {
+    mockGet.mockResolvedValue(dateReprize());
+    randeaza();
+    await alegeTip('Interval goluri'); // lasa 0.5 – 3.5
+    await alegeTip('Interval cornere pe repriză');
+    expect(chip('Peste')).toHaveTextContent('Peste 2.5');
+    expect(chip('Sub')).toHaveTextContent('Sub 6.5');
+
+    await alegeOptiune('Peste', '3.5');
+    await alegeOptiune('Sub', '7.5');
+    await alegeTip('Cornere pe reprize');
+    await alegeTip('Interval cornere pe repriză');
+    expect(chip('Peste')).toHaveTextContent('Peste 2.5');
+    expect(chip('Sub')).toHaveTextContent('Sub 6.5');
   });
 
   it('interval: schimbarea reprizei pastreaza limitele alese', async () => {

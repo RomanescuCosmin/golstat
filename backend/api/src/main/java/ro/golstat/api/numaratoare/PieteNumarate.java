@@ -4,6 +4,7 @@ import ro.golstat.api.numaratoare.MeciNumarat.Vedere;
 import ro.golstat.api.piete.CodPiata;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -19,8 +20,14 @@ public final class PieteNumarate {
         Boolean iese(Vedere v, double linie);
     }
 
-    public record Definitie(Latura latura, Pariu pariu) {
+    /** {@code doarEchipa}: se numara doar meciurile echipei-subiect, fara ale adversarului din meciul analizat. */
+    public record Definitie(Latura latura, Pariu pariu, boolean doarEchipa) {
     }
+
+    /** Decizia utilizatorului (2026-12-12): fiecare echipa doar pe meciurile ei, procentul = numaratoarea. */
+    public static final List<CodPiata> ORICARE_REPRIZA = List.of(CodPiata.ORICARE_REPRIZA_GAZDE,
+            CodPiata.ORICARE_REPRIZA_EGAL_GAZDE, CodPiata.ORICARE_REPRIZA_OASPETI,
+            CodPiata.ORICARE_REPRIZA_EGAL_OASPETI);
 
     private static final Map<CodPiata, Definitie> DEFINITII = new EnumMap<>(CodPiata.class);
 
@@ -34,7 +41,8 @@ public final class PieteNumarate {
         meci(CodPiata.CARTONASE_PESTE, (v, l) -> peste(v.cartS(), v.cartO(), l));
         echipa(CodPiata.GOLURI_GAZDE_PESTE, CodPiata.GOLURI_OASPETI_PESTE, (v, l) -> peste(v.gS(), 0, l));
         echipa(CodPiata.CORNERE_GAZDE_PESTE, CodPiata.CORNERE_OASPETI_PESTE, (v, l) -> peste(v.corS(), 0, l));
-        echipa(CodPiata.CARTONASE_GAZDE_PESTE, CodPiata.CARTONASE_OASPETI_PESTE, (v, l) -> peste(v.cartS(), 0, l));
+        // decizia utilizatorului (2026-12-12): cartonasele unei echipe se numara doar pe meciurile ei
+        echipa(CodPiata.CARTONASE_GAZDE_PESTE, CodPiata.CARTONASE_OASPETI_PESTE, (v, l) -> peste(v.cartS(), 0, l), true);
         meci(CodPiata.CORNERE_REPRIZA1_PESTE, (v, l) -> peste(v.cor1S(), v.cor1O(), l));
         meci(CodPiata.CORNERE_REPRIZA2_PESTE, (v, l) -> peste(v.cor2S(), v.cor2O(), l));
         meci(CodPiata.CORNERE_REPRIZA1_SUB, (v, l) -> nu(peste(v.cor1S(), v.cor1O(), l)));
@@ -42,6 +50,21 @@ public final class PieteNumarate {
         meci(CodPiata.GOLURI_REPRIZA1_PESTE, (v, l) -> peste(v.htS(), v.htO(), l));
         meci(CodPiata.GOLURI_REPRIZA2_PESTE, (v, l) -> peste(repriza2(v.gS(), v.htS()), repriza2(v.gO(), v.htO()), l));
         meci(CodPiata.PAUZA_SAU_FINAL_EGAL, (v, l) -> pauzaSauFinalEgal(v.htS(), v.htO(), v.gS(), v.gO()));
+        echipa(CodPiata.ORICARE_REPRIZA_GAZDE, CodPiata.ORICARE_REPRIZA_OASPETI,
+                (v, l) -> oricareRepriza(v.htS(), v.htO(), v.gS(), v.gO(), 1), true);
+        echipa(CodPiata.ORICARE_REPRIZA_EGAL_GAZDE, CodPiata.ORICARE_REPRIZA_EGAL_OASPETI,
+                (v, l) -> oricareRepriza(v.htS(), v.htO(), v.gS(), v.gO(), 0), true);
+    }
+
+    /**
+     * Rezultatul ({@code semn}: 1 = castiga subiectul, 0 = egal, −1 = castiga adversarul) a iesit in cel putin
+     * una dintre reprize, fiecare cu scorul ei. Fara scor la pauza e necunoscut.
+     */
+    public static Boolean oricareRepriza(Integer htS, Integer htO, Integer gS, Integer gO, int semn) {
+        if (htS == null || htO == null || gS == null || gO == null) {
+            return null;
+        }
+        return Integer.signum(htS - htO) == semn || Integer.signum((gS - htS) - (gO - htO)) == semn;
     }
 
     /** Fara scor la pauza conteaza doar un final egal; un final decis fara pauza cunoscuta e necunoscut. */
@@ -73,12 +96,16 @@ public final class PieteNumarate {
     }
 
     private static void meci(CodPiata cod, Pariu p) {
-        DEFINITII.put(cod, new Definitie(Latura.MECI, p));
+        DEFINITII.put(cod, new Definitie(Latura.MECI, p, false));
     }
 
     private static void echipa(CodPiata gazde, CodPiata oaspeti, Pariu p) {
-        DEFINITII.put(gazde, new Definitie(Latura.GAZDE, p));
-        DEFINITII.put(oaspeti, new Definitie(Latura.OASPETI, p));
+        echipa(gazde, oaspeti, p, false);
+    }
+
+    private static void echipa(CodPiata gazde, CodPiata oaspeti, Pariu p, boolean doarEchipa) {
+        DEFINITII.put(gazde, new Definitie(Latura.GAZDE, p, doarEchipa));
+        DEFINITII.put(oaspeti, new Definitie(Latura.OASPETI, p, doarEchipa));
     }
 
     private static Boolean peste(Integer a, Integer b, double linie) {

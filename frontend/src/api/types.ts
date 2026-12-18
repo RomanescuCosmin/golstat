@@ -75,6 +75,8 @@ export interface FormaMeciDto {
   rezultat: 'V' | 'E' | 'I';
   /** Cu cine s-a jucat (nume + emblemă); `null` când nu-l știm. */
   adversar?: EchipaDto | null;
+  /** Meciul, pentru detaliul lui (modala); lipsește în răspunsurile vechi. */
+  fixtureId?: number | null;
 }
 
 /** O fereastra de forma: ultimele meciuri (cele mai recente primele) + medii de goluri. */
@@ -282,6 +284,9 @@ export interface RezultatStatisticiDto {
 export interface RezultatEchipeDto {
   goluriGazde: number;
   goluriOaspeti: number;
+  /** Scorul la pauză; lipsă / `null` când nu e cunoscut. */
+  goluriRepriza1Gazde?: number | null;
+  goluriRepriza1Oaspeti?: number | null;
   cornereGazde: number | null;
   cornereOaspeti: number | null;
   cartonaseGazde: number | null;
@@ -845,6 +850,10 @@ export type CodPiata =
   | 'GOLURI_REPRIZA1_PESTE'
   | 'GOLURI_REPRIZA2_PESTE'
   | 'PAUZA_SAU_FINAL_EGAL'
+  | 'ORICARE_REPRIZA_GAZDE'
+  | 'ORICARE_REPRIZA_OASPETI'
+  | 'ORICARE_REPRIZA_EGAL_GAZDE'
+  | 'ORICARE_REPRIZA_EGAL_OASPETI'
   // calculate in interfata (lib/piete.ts), serverul nu le trimite
   | 'CORNERE_REPRIZA1_INTERVAL'
   | 'CORNERE_REPRIZA2_INTERVAL'
@@ -862,7 +871,7 @@ export interface CotaPiata {
   probabilitate: number;
   cota: number;
   esantion: number;
-  /** Numărătoarea reală; lipsește la piețele calculate în interfață (intervale). */
+  /** Numărătoarea reală; la intervale se derivă în interfață din liniile „peste". */
   numaratoare?: NumaratoareDto | null;
 }
 

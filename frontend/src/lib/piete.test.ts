@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cotaPiata, meciPiete, ziPiete } from '../test/factories';
+import { cotaPiata, meciPiete, numaratoareDin7, ziPiete } from '../test/factories';
 import {
   codValid,
   cotaMeciului,
@@ -265,12 +265,13 @@ describe('gol in prima / a doua repriza', () => {
 });
 
 describe('interval cornere pe repriza (peste X si sub Y)', () => {
-  const peste = (linie: number, probabilitate: number, piata: 'CORNERE_REPRIZA1_PESTE' | 'CORNERE_REPRIZA2_PESTE' = 'CORNERE_REPRIZA1_PESTE') =>
-    cotaPiata({ piata, linie, probabilitate, esantion: 12 });
+  const peste = (linie: number, probabilitate: number, gazde: number, oaspeti: number, piata: 'CORNERE_REPRIZA1_PESTE' | 'CORNERE_REPRIZA2_PESTE' = 'CORNERE_REPRIZA1_PESTE') =>
+    cotaPiata({ piata, linie, probabilitate, esantion: 12, numaratoare: numaratoareDin7(gazde, oaspeti) });
   const meci = meciPiete({
     piete: [
-      peste(2.5, 0.875), peste(3.5, 0.734), peste(4.5, 0.558), peste(5.5, 0.383), peste(6.5, 0.237),
-      peste(2.5, 0.9, 'CORNERE_REPRIZA2_PESTE'),
+      peste(2.5, 0.875, 7, 6), peste(3.5, 0.734, 6, 5), peste(4.5, 0.558, 4, 4), peste(5.5, 0.383, 3, 3),
+      peste(6.5, 0.237, 1, 2), peste(7.5, 0.133, 0, 2),
+      peste(2.5, 0.9, 5, 5, 'CORNERE_REPRIZA2_PESTE'), peste(6.5, 0.2, 5, 5, 'CORNERE_REPRIZA2_PESTE'),
     ],
   });
 
@@ -278,21 +279,27 @@ describe('interval cornere pe repriza (peste X si sub Y)', () => {
     expect(optiuniPiata('intervalCornereReprize').map((o) => o.eticheta)).toEqual(['Repriza 1', 'Repriza 2']);
   });
 
-  it('P(peste X si sub Y) = P(peste X) − P(peste Y), NU media lor', () => {
+  it('procentul este exact numaratoarea (10/14), nu modelul (64%)', () => {
     const c = cotaMeciului(meci, 'CORNERE_REPRIZA1_INTERVAL', 2.5, 6.5)!;
-    expect(c.probabilitate).toBeCloseTo(0.638, 10);
-    expect(c.probabilitate).not.toBeCloseTo((0.875 + (1 - 0.237)) / 2, 2);
-    expect(c.cota).toBe(Math.round(100 / 0.638) / 100);
-    expect(c.esantion).toBe(12);
+    expect(c.probabilitate).toBe(10 / 14);
+    expect(c.numaratoare).toMatchObject({ reusite: 10, total: 14, procent: 10 / 14 });
+    expect(c.numaratoare!.avertismente).not.toContain('DIVERGENTA_MODEL');
+    expect(c.cota).toBe(1.4);
+    expect(c.esantion).toBe(14);
     expect(c.piata).toBe('CORNERE_REPRIZA1_INTERVAL');
   });
 
   it('orice pereche aleasa: peste 3.5 si sub 5.5 = exact 4 sau 5 cornere', () => {
-    expect(cotaMeciului(meci, 'CORNERE_REPRIZA1_INTERVAL', 3.5, 5.5)!.probabilitate).toBeCloseTo(0.734 - 0.383, 10);
+    expect(cotaMeciului(meci, 'CORNERE_REPRIZA1_INTERVAL', 3.5, 5.5)!.probabilitate).toBe(5 / 14);
   });
 
-  it('linia de sus lipsa (P = 0, serverul n-o trimite) → doar P(peste X)', () => {
-    expect(cotaMeciului(meci, 'CORNERE_REPRIZA2_INTERVAL', 2.5, 6.5)!.probabilitate).toBeCloseTo(0.9, 10);
+  it('sub 7.5: peste 2.5 si sub 7.5 = 3 … 7 cornere', () => {
+    expect(cotaMeciului(meci, 'CORNERE_REPRIZA1_INTERVAL', 2.5, 7.5)!.probabilitate).toBe(11 / 14);
+  });
+
+  it('niciun meci in interval sau numaratoare lipsa → nimic, nu procentul modelului', () => {
+    expect(cotaMeciului(meci, 'CORNERE_REPRIZA2_INTERVAL', 2.5, 6.5)).toBeUndefined();
+    expect(cotaMeciului(meci, 'CORNERE_REPRIZA2_INTERVAL', 2.5, 7.5)).toBeUndefined();
   });
 
   it('fara date pe repriza, interval invers sau incomplet → nimic', () => {
@@ -305,7 +312,7 @@ describe('interval cornere pe repriza (peste X si sub Y)', () => {
   it('filtreaza si numara campionatele pe intervalul ales', () => {
     const zile = [ziPiete({ meciuri: [meci] })];
     expect(numaraRanduri(filtreaza(zile, 'CORNERE_REPRIZA1_INTERVAL', 2.5, 60, [], 6.5))).toBe(1);
-    expect(numaraRanduri(filtreaza(zile, 'CORNERE_REPRIZA1_INTERVAL', 2.5, 70, [], 6.5))).toBe(0);
+    expect(numaraRanduri(filtreaza(zile, 'CORNERE_REPRIZA1_INTERVAL', 2.5, 72, [], 6.5))).toBe(0);
     expect(ligiDisponibile(zile, 'CORNERE_REPRIZA1_INTERVAL', 2.5, 60, 6.5)[0]!.numar).toBe(1);
   });
 
@@ -313,7 +320,9 @@ describe('interval cornere pe repriza (peste X si sub Y)', () => {
     expect(intervalValid('intervalCornereReprize', null, null)).toEqual([2.5, 6.5]);
     expect(intervalValid('intervalCornereReprize', 3.5, 5.5)).toEqual([3.5, 5.5]);
     expect(intervalValid('intervalCornereReprize', 4.5, 3.5)).toEqual([4.5, 6.5]);
-    expect(intervalValid('intervalCornereReprize', 6.5, null)).toEqual([2.5, 6.5]);
+    expect(intervalValid('intervalCornereReprize', 2.5, 7.5)).toEqual([2.5, 7.5]);
+    expect(intervalValid('intervalCornereReprize', 6.5, null)).toEqual([6.5, 7.5]);
+    expect(intervalValid('intervalCornereReprize', 7.5, null)).toEqual([2.5, 6.5]);
     expect(intervalValid('intervalCornereReprize', 1.5, 9.5)).toEqual([2.5, 6.5]);
     expect(intervalValid('goluri', 2.5, null)).toBeNull();
   });
@@ -345,6 +354,22 @@ describe('interval goluri (de la a pana la b)', () => {
   it('exact 2 goluri si 3–6', () => {
     expect(cotaMeciului(meci, 'GOLURI_INTERVAL', 1.5, 2.5)!.probabilitate).toBeCloseTo(0.75 - 0.52, 10);
     expect(cotaMeciului(meci, 'GOLURI_INTERVAL', 2.5, 6.5)!.probabilitate).toBeCloseTo(0.52 - 0.02, 10);
+  });
+
+  it('numaratoarea urmeaza intervalul ales', () => {
+    const n = (reusite: number) => ({
+      reusite, total: 7, procent: reusite / 7, seturi: [{ set: 'GA' as const, reusite, total: 7 }], avertismente: [],
+    });
+    const cuNumaratori = meciPiete({
+      piete: linii.map(([linie, probabilitate], i) =>
+        cotaPiata({ piata: 'GOLURI_PESTE', linie, probabilitate, numaratoare: n(7 - i) })),
+    });
+    const reusite = (jos: number, sus: number) =>
+      cotaMeciului(cuNumaratori, 'GOLURI_INTERVAL', jos, sus)!.numaratoare?.reusite;
+    expect(reusite(0.5, 3.5)).toBe(3);
+    expect(reusite(1.5, 2.5)).toBe(1);
+    expect(reusite(-0.5, 2.5)).toBe(2);
+    expect(cotaMeciului(meci, 'GOLURI_INTERVAL', 0.5, 3.5)!.numaratoare).toBeUndefined();
   });
 
   it('implicit 1–3; pastreaza o alegere valida; „peste 2.5” ramas de la Goluri nu e o alegere de interval', () => {
