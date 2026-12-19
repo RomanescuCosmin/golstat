@@ -65,34 +65,48 @@ class PieteCacheTest {
         verify(service, times(2)).piete(3, false, false);
     }
 
+    private static final LocalDate AZI = LocalDate.of(2026, 12, 19);
+
+    private void cuRezultat(PieteZileDto r) {
+        when(service.piete(any(LocalDate.class), any(LocalDate.class), anyBoolean(), anyBoolean())).thenReturn(r);
+    }
+
     @Test
     void pornit_refolosesteCalcululPanaLaReimprospatare() {
-        when(service.piete(anyInt(), anyBoolean(), anyBoolean())).thenReturn(rezultat());
+        cuRezultat(rezultat());
         PieteCache c = cache(120);
         c.piete(3, false, false, null, null);
         avanseaza(60);
         c.piete(3, false, false, null, null);
-        verify(service, times(1)).piete(3, false, false);
+        verify(service, times(1)).piete(AZI, AZI.plusDays(2), false, false);
 
         avanseaza(90);
         c.piete(3, false, false, null, null);
-        verify(service, times(2)).piete(3, false, false);
+        verify(service, times(2)).piete(AZI, AZI.plusDays(2), false, false);
+    }
+
+    @Test
+    void urmatoareleZileSiPerioadaEchivalenta_impartAcelasiCalcul() {
+        cuRezultat(rezultat());
+        PieteCache c = cache(120);
+        c.piete(3, true, false, null, null);
+        c.piete(3, true, false, AZI, AZI.plusDays(2));
+        verify(service, times(1)).piete(AZI, AZI.plusDays(2), true, false);
     }
 
     @Test
     void filtreSiPerioadeDiferite_auCalculeSeparate() {
-        when(service.piete(anyInt(), anyBoolean(), anyBoolean())).thenReturn(rezultat());
-        when(service.piete(any(LocalDate.class), any(LocalDate.class), anyBoolean(), anyBoolean())).thenReturn(rezultat());
+        cuRezultat(rezultat());
         PieteCache c = cache(120);
         c.piete(3, false, false, null, null);
         c.piete(3, true, false, null, null);
         c.piete(3, false, true, null, null);
-        LocalDate de = LocalDate.of(2026, 12, 20);
+        LocalDate de = AZI.plusDays(1);
         c.piete(3, false, false, de, de.plusDays(1));
         c.piete(3, false, false, de, de.plusDays(1));
-        verify(service).piete(3, false, false);
-        verify(service).piete(3, true, false);
-        verify(service).piete(3, false, true);
+        verify(service).piete(AZI, AZI.plusDays(2), false, false);
+        verify(service).piete(AZI, AZI.plusDays(2), true, false);
+        verify(service).piete(AZI, AZI.plusDays(2), false, true);
         verify(service, times(1)).piete(de, de.plusDays(1), false, false);
     }
 
@@ -100,7 +114,7 @@ class PieteCacheTest {
     void meciulInceputDupaCalcul_numaiApare() {
         MeciPieteDto curand = meci(1L, T0.plusMinutes(1));
         MeciPieteDto maiTarziu = meci(2L, T0.plusHours(3));
-        when(service.piete(anyInt(), anyBoolean(), anyBoolean())).thenReturn(rezultat(curand, maiTarziu));
+        cuRezultat(rezultat(curand, maiTarziu));
         PieteCache c = cache(600);
 
         assertThat(c.piete(3, false, false, null, null).zile().get(0).meciuri()).extracting(MeciPieteDto::fixtureId)
