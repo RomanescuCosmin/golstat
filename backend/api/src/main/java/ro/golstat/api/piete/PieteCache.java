@@ -28,8 +28,11 @@ public class PieteCache {
 
     static final Duration EXPIRARE = Duration.ofMinutes(30);
 
-    /** {@code azi} intra in cheie ca dupa miezul noptii (UTC) "urmatoarele N zile" sa insemne alte zile. */
-    record Cheie(int zile, boolean doarCompetitia, boolean faraLocatie, LocalDate de, LocalDate pana, LocalDate azi) {
+    /**
+     * "Urmatoarele N zile" e acelasi calcul ca perioada azi..azi+N-1 (UTC), asa ca ambele forme impart cheia;
+     * pagina Piete trimite perioada explicit.
+     */
+    record Cheie(boolean doarCompetitia, boolean faraLocatie, LocalDate de, LocalDate pana) {
     }
 
     private record Calcul(PieteZileDto rezultat, OffsetDateTime calculatLa) {
@@ -57,27 +60,28 @@ public class PieteCache {
     }
 
     public PieteZileDto piete(int zile, boolean doarCompetitia, boolean faraLocatie, LocalDate de, LocalDate pana) {
-        Cheie cheie = (de != null && pana != null)
-                ? new Cheie(0, doarCompetitia, faraLocatie, de, pana, null)
-                : new Cheie(zile, doarCompetitia, faraLocatie, null, null, LocalDate.now(ceas.withZone(ZoneOffset.UTC)));
         if (cache == null) {
-            return calculeaza(cheie).rezultat();
+            return (de != null && pana != null)
+                    ? piete.piete(de, pana, doarCompetitia, faraLocatie)
+                    : piete.piete(zile, doarCompetitia, faraLocatie);
         }
+        LocalDate azi = LocalDate.now(ceas.withZone(ZoneOffset.UTC));
+        Cheie cheie = (de != null && pana != null)
+                ? new Cheie(doarCompetitia, faraLocatie, de, pana)
+                : new Cheie(doarCompetitia, faraLocatie, azi, azi.plusDays(zile - 1L));
         Calcul c = cache.get(cheie);
         return faraIncepute(c.rezultat(), c.calculatLa(), OffsetDateTime.now(ceas));
     }
 
-    /** Implicitul paginii Piete (3 zile, toate competitiile, acasa/deplasare separat), tinut mereu cald. */
+    /** Implicitul paginii Piete (3 zile, acasa/deplasare separat), cu ambele filtre de competitie, tinut cald. */
     public void preincalzeste() {
         piete(3, false, false, null, null);
+        piete(3, true, false, null, null);
     }
 
     private Calcul calculeaza(Cheie k) {
         OffsetDateTime acum = OffsetDateTime.now(ceas);
-        PieteZileDto r = k.de() != null
-                ? piete.piete(k.de(), k.pana(), k.doarCompetitia(), k.faraLocatie())
-                : piete.piete(k.zile(), k.doarCompetitia(), k.faraLocatie());
-        return new Calcul(r, acum);
+        return new Calcul(piete.piete(k.de(), k.pana(), k.doarCompetitia(), k.faraLocatie()), acum);
     }
 
     /**
