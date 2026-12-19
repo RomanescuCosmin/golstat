@@ -20,9 +20,9 @@ import java.time.LocalDate;
 @Validated
 public class PieteController {
 
-    private final PieteZileService piete;
+    private final PieteCache piete;
 
-    public PieteController(PieteZileService piete) {
+    public PieteController(PieteCache piete) {
         this.piete = piete;
     }
 
@@ -38,9 +38,6 @@ public class PieteController {
                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate pana) {
         boolean doarCompetitia = "curenta".equalsIgnoreCase(competitie);
         boolean faraLocatie = "toate".equalsIgnoreCase(locatie);
-        if (de != null && pana != null) {
-            return piete.piete(de, pana, doarCompetitia, faraLocatie);
-        }
-        return piete.piete(zile, doarCompetitia, faraLocatie);
+        return piete.piete(zile, doarCompetitia, faraLocatie, de, pana);
     }
 }

@@ -25,3 +25,6 @@ golstat:
     allowed-origins: ${GOLSTAT_FRONTEND_URL}
   auth:
     activ: false                     # endpoint-urile /api/v1/auth/** oprite pana avem SMTP propriu
+  piete:
+    cache-secunde: 120               # serverul online e mic: calculul se pastreaza si se reface in fundal
+    preincalzire: true               # implicitul paginii Piete se tine mereu calculat

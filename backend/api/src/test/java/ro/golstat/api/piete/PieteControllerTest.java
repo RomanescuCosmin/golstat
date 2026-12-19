@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(PieteController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, PieteCache.class})
 class PieteControllerTest {
 
     @Autowired MockMvc mvc;
