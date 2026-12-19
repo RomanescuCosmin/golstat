@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.IdClass;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -14,7 +15,10 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "fixture_player_stats")
+@Table(name = "fixture_player_stats", indexes = {
+        @Index(name = "ix_fixture_player_stats_echipa", columnList = "team_id"),
+        @Index(name = "ix_fixture_player_stats_jucator", columnList = "player_id")
+})
 @IdClass(FixturePlayerStats.Pk.class)
 @Getter
 @Setter

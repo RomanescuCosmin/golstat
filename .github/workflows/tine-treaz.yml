@@ -1,0 +1,25 @@
+# Instanta gratuita Render adoarme dupa 15 min fara trafic (prima cerere dupa aceea dureaza ~1 min).
+# Un ping usor la 10 minute o tine treaza; GitHub poate intarzia uneori programarile cu cateva minute.
+name: tine-treaz
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping backend
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS -o /dev/null --max-time 90 https://golstat-api.onrender.com/api/v1/meciuri/live; then
+              echo "treaz"; exit 0
+            fi
+            sleep 20
+          done
+          echo "backend-ul nu a raspuns"; exit 1
