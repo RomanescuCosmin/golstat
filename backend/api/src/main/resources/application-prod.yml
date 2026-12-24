@@ -58,7 +58,8 @@ golstat:
     cache-secunde: 900               # istoricul echipelor se schimba doar cand se termina meciuri
     expirare-minute: 360
     marime: 300                      # ~50 KB JSON pe meci; meciurile din urmatoarele 72 h incap toate
-    preincalzire: true               # paginile meciurilor neincepute (72 h) se tin calculate
+    preincalzire: true               # paginile meciurilor neincepute se tin calculate
+    preincalzire-ore: 96             # acopera toate zilele afisate pe Piete (azi + 2 zile intregi)
   treaz:
     url: ${RENDER_EXTERNAL_URL:}     # Render o seteaza singur; ping propriu la 10 min, ca instanta sa nu adoarma
   http-cache:
