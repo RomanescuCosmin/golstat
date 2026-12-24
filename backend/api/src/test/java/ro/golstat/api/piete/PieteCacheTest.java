@@ -130,4 +130,23 @@ class PieteCacheTest {
         assertThat(PieteCache.faraIncepute(d, T0, T0.plusMinutes(5)).zile()).isEmpty();
         assertThat(PieteCache.faraIncepute(d, T0, T0).zile()).hasSize(1);
     }
+
+    @Test
+    void preincalzire_calculeazaODataImplicitulSiOFolosesteCererea() {
+        cuRezultat(rezultat());
+        PieteCache c = cache(600);
+        c.preincalzeste();
+        c.preincalzeste();
+        verify(service, times(1)).piete(AZI, AZI.plusDays(2), false, false);
+        verify(service, times(1)).piete(AZI, AZI.plusDays(2), true, false);
+
+        c.piete(3, false, false, AZI, AZI.plusDays(2));
+        verify(service, times(1)).piete(AZI, AZI.plusDays(2), false, false);
+    }
+
+    @Test
+    void preincalzire_opritNuCalculeaza() {
+        cache(0).preincalzeste();
+        verify(service, times(0)).piete(any(LocalDate.class), any(LocalDate.class), anyBoolean(), anyBoolean());
+    }
 }

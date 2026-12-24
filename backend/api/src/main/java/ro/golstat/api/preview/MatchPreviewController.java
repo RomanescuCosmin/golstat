@@ -1,6 +1,7 @@
 package ro.golstat.api.preview;
 
 import jakarta.validation.constraints.Min;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,10 +17,14 @@ public class MatchPreviewController {
 
     private final MatchPreviewService preview;
     private final StatisticiJucatoriService jucatori;
+    /** Lipseste doar in feliile de test {@code @WebMvcTest}; atunci se calculeaza direct. */
+    private final PrevizualizareCache cache;
 
-    public MatchPreviewController(MatchPreviewService preview, StatisticiJucatoriService jucatori) {
+    public MatchPreviewController(MatchPreviewService preview, StatisticiJucatoriService jucatori,
+                                  ObjectProvider<PrevizualizareCache> cache) {
         this.preview = preview;
         this.jucatori = jucatori;
+        this.cache = cache.getIfAvailable();
     }
 
     /**
@@ -31,8 +36,10 @@ public class MatchPreviewController {
     public PrevizualizareMeciDto previzualizare(@PathVariable @Min(1) long fixtureId,
                                                 @RequestParam(defaultValue = "toate") String competitie,
                                                 @RequestParam(defaultValue = "separat") String locatie) {
-        return preview.previzualizare(fixtureId, "curenta".equalsIgnoreCase(competitie),
-                "toate".equalsIgnoreCase(locatie));
+        boolean doarCompetitia = "curenta".equalsIgnoreCase(competitie);
+        boolean faraLocatie = "toate".equalsIgnoreCase(locatie);
+        return cache != null ? cache.previzualizare(fixtureId, doarCompetitia, faraLocatie)
+                : preview.previzualizare(fixtureId, doarCompetitia, faraLocatie);
     }
 
     /**
@@ -43,7 +50,9 @@ public class MatchPreviewController {
     public StatisticiJucatoriDto jucatori(@PathVariable @Min(1) long fixtureId,
                                           @RequestParam(defaultValue = "toate") String competitie,
                                           @RequestParam(defaultValue = "separat") String locatie) {
-        return jucatori.pentruMeci(fixtureId, "curenta".equalsIgnoreCase(competitie),
-                "toate".equalsIgnoreCase(locatie));
+        boolean doarCompetitia = "curenta".equalsIgnoreCase(competitie);
+        boolean faraLocatie = "toate".equalsIgnoreCase(locatie);
+        return cache != null ? cache.jucatori(fixtureId, doarCompetitia, faraLocatie)
+                : jucatori.pentruMeci(fixtureId, doarCompetitia, faraLocatie);
     }
 }

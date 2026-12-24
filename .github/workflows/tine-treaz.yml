@@ -1,13 +1,19 @@
 # Instanta gratuita Render adoarme dupa 15 min fara trafic (prima cerere dupa aceea dureaza ~1 min).
-# Un ping usor la 10 minute o tine treaza; GitHub poate intarzia uneori programarile cu cateva minute.
+# Ping la 5 minute pe /api/v1/sanatate (nu atinge baza de date). GitHub intarzie des programarile, chiar
+# peste 15 min, deci acesta e doar plasa de siguranta: pingul principal trebuie sa vina dintr-un serviciu
+# extern de monitorizare (ex. UptimeRobot / cron-job.org, gratuit, la 5 min) pe aceeasi adresa.
 name: tine-treaz
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions: {}
+
+concurrency:
+  group: tine-treaz
+  cancel-in-progress: false
 
 jobs:
   ping:
@@ -17,9 +23,12 @@ jobs:
       - name: Ping backend
         run: |
           for i in 1 2 3; do
-            if curl -fsS -o /dev/null --max-time 90 https://golstat-api.onrender.com/api/v1/meciuri/live; then
-              echo "treaz"; exit 0
+            cod=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 90 https://golstat-api.onrender.com/api/v1/sanatate || echo 000)
+            # orice raspuns sub 500 inseamna ca serverul e treaz
+            if [ "$cod" != "000" ] && [ "$cod" -lt 500 ]; then
+              echo "treaz ($cod)"; exit 0
             fi
+            echo "incercarea $i: $cod"
             sleep 20
           done
           echo "backend-ul nu a raspuns"; exit 1

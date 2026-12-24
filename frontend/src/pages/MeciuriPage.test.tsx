@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ApiError, getLive, getMeciuriZi } from '../api/client';
 import { ligaZi, meciLive, meciZi, programZiGrupat } from '../test/factories';
 import { MeciuriPage } from './MeciuriPage';
+import { cuCache } from '../api/cacheRaspunsuri';
+import { toISODataLocala } from '../lib/format';
 
 vi.mock('../api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/client')>()),
@@ -31,6 +33,16 @@ beforeEach(() => {
 });
 
 describe('MeciuriPage', () => {
+  test('arata imediat ultima lista pastrata cat se aduce cea proaspata', async () => {
+    await cuCache(`/v1/meciuri/zi?data=${toISODataLocala(new Date())}`, () =>
+      Promise.resolve(programZiGrupat({ ligi: [ligaZi({ leagueId: 901, nume: 'Liga Pastrata', meciuri: [meciZi({ fixtureId: 1 })] })] })),
+    );
+    mockGetMeciuriZi.mockReturnValue(new Promise(() => undefined));
+    randeaza();
+
+    expect(screen.getByText('Liga Pastrata')).toBeInTheDocument();
+  });
+
   test('afiseaza competitiile zilei cu meciurile lor', async () => {
     mockGetMeciuriZi.mockResolvedValue(
       programZiGrupat({

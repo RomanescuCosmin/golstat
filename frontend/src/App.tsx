@@ -1,3 +1,4 @@
+import { paginaLenesa } from './lib/incarcarePagina';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { FUNCTII } from './config/functii';
 import { ThemeProvider } from './theme/ThemeProvider';
@@ -7,21 +8,23 @@ import { MesajAutentificare } from './components/autentificare/MesajAutentificar
 import type { LinkEmail } from './lib/linkEmail';
 import { AppShell } from './components/layout/AppShell';
 import { MeciuriPage } from './pages/MeciuriPage';
-import { PrevizualizarePage } from './pages/PrevizualizarePage';
-import { MatchCenterPage } from './pages/MatchCenterPage';
-import { TeamPage } from './pages/TeamPage';
-import { LivePage } from './pages/LivePage';
-import { FavoritePage } from './pages/FavoritePage';
-import { ProgramPage } from './pages/ProgramPage';
-import { CompetitiePage } from './pages/CompetitiePage';
-import { StatisticiPage } from './pages/StatisticiPage';
-import { PietePage } from './pages/PietePage';
-import { JucatorPage } from './pages/JucatorPage';
-import { EchipePage } from './pages/EchipePage';
-import { JucatoriPage } from './pages/JucatoriPage';
-import { StiriPage } from './pages/StiriPage';
-import { SetariPage } from './pages/SetariPage';
-import { ProfilPage } from './pages/ProfilPage';
+
+// pagina de start vine in pachetul principal; restul se incarca la prima vizita (sau in fundal, vezi preincarcare)
+const PrevizualizarePage = paginaLenesa(() => import('./pages/PrevizualizarePage'), (m) => m.PrevizualizarePage);
+const MatchCenterPage = paginaLenesa(() => import('./pages/MatchCenterPage'), (m) => m.MatchCenterPage);
+const TeamPage = paginaLenesa(() => import('./pages/TeamPage'), (m) => m.TeamPage);
+const LivePage = paginaLenesa(() => import('./pages/LivePage'), (m) => m.LivePage);
+const FavoritePage = paginaLenesa(() => import('./pages/FavoritePage'), (m) => m.FavoritePage);
+const ProgramPage = paginaLenesa(() => import('./pages/ProgramPage'), (m) => m.ProgramPage);
+const CompetitiePage = paginaLenesa(() => import('./pages/CompetitiePage'), (m) => m.CompetitiePage);
+const StatisticiPage = paginaLenesa(() => import('./pages/StatisticiPage'), (m) => m.StatisticiPage);
+const PietePage = paginaLenesa(() => import('./pages/PietePage'), (m) => m.PietePage);
+const JucatorPage = paginaLenesa(() => import('./pages/JucatorPage'), (m) => m.JucatorPage);
+const EchipePage = paginaLenesa(() => import('./pages/EchipePage'), (m) => m.EchipePage);
+const JucatoriPage = paginaLenesa(() => import('./pages/JucatoriPage'), (m) => m.JucatoriPage);
+const StiriPage = paginaLenesa(() => import('./pages/StiriPage'), (m) => m.StiriPage);
+const SetariPage = paginaLenesa(() => import('./pages/SetariPage'), (m) => m.SetariPage);
+const ProfilPage = paginaLenesa(() => import('./pages/ProfilPage'), (m) => m.ProfilPage);
 
 export function App({ linkEmail = null }: { linkEmail?: LinkEmail }) {
   return (

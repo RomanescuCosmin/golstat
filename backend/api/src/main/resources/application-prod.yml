@@ -7,14 +7,35 @@ spring:
     password: ${DATABASE_PASSWORD}
     hikari:
       maximum-pool-size: 5           # pooler-ul gratuit Supabase are putine conexiuni
-      minimum-idle: 1
+      minimum-idle: 2
+      connection-timeout: 10000      # pool plin: cererea esueaza in 10 s in loc sa atarne 30 s
+      max-lifetime: 600000           # sub limita de inactivitate a pooler-ului
+      keepalive-time: 120000
+      data-source-properties:
+        socketTimeout: 60            # secunde; o conexiune moarta nu mai blocheaza un fir la nesfarsit
+        tcpKeepAlive: true
+  jpa:
+    hibernate:
+      ddl-auto: ${GOLSTAT_DDL_AUTO:update}   # `none` = pornire mai rapida cand schema e deja la zi
+    properties:
+      hibernate:
+        query:
+          in_clause_parameter_padding: true  # IN (...) cu marimi rotunjite: mult mai putine planuri in memorie
+          plan_cache_max_size: 512
   kafka:
     listener:
       auto-startup: false            # fara broker online; datele vin din bucla LIVE bzzoiro
 
 server:
   port: ${PORT:8080}
+  compression:
+    enabled: true                    # JSON-ul paginii Piete scade de cateva ori pe drumul Render → Vercel
+    mime-types: application/json,application/problem+json,text/plain
+    min-response-size: 2048
   tomcat:
+    threads:
+      max: 40                        # 512 MB: firele in plus doar ar astepta conexiunile din pool
+      min-spare: 4
     remoteip:
       # doar retelele private (balancer-ul intern Render); un IP public din X-Forwarded-For nu e crezut orbeste
       internal-proxies: 10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[0-1])\.\d{1,3}\.\d{1,3}|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}
@@ -25,6 +46,15 @@ golstat:
     allowed-origins: ${GOLSTAT_FRONTEND_URL}
   auth:
     activ: false                     # endpoint-urile /api/v1/auth/** oprite pana avem SMTP propriu
+  # Serverul online e mic (0.1 CPU): calculele scumpe se pastreaza si se refac pe rand, pe un singur fir
+  # din fundal; cererile primesc rezultatul gata facut.
   piete:
-    cache-secunde: 180               # serverul online e mic: calculul se pastreaza si se reface in fundal
+    cache-secunde: 600
     preincalzire: true               # implicitul paginii Piete se tine mereu calculat
+  program:
+    cache-secunde: 300               # 1X2 din lista pe zi (scorurile raman proaspete la fiecare cerere)
+    preincalzire: true               # azi + maine
+  previzualizare:
+    cache-secunde: 120
+  http-cache:
+    activ: true                      # Cache-Control pentru CDN-ul Vercel pe GET-urile publice

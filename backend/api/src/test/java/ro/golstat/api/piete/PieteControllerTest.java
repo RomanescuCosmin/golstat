@@ -6,6 +6,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import ro.golstat.api.web.CalculFundal;
 import ro.golstat.api.web.SecurityConfig;
 import ro.golstat.api.piete.PieteZileDto.CotaPiataDto;
 import ro.golstat.api.piete.PieteZileDto.LigaDto;
@@ -26,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(PieteController.class)
-@Import({SecurityConfig.class, PieteCache.class})
+@Import({SecurityConfig.class, PieteCache.class, CalculFundal.class})
 class PieteControllerTest {
 
     @Autowired MockMvc mvc;

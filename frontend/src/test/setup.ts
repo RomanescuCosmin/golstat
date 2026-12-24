@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+import { golesteCacheRaspunsuri } from '../api/cacheRaspunsuri';
 
 // jsdom nu implementeaza matchMedia. Raportam prefers-reduced-motion activ, ca barele animate
 // (useGrowOnMount / useCountUp) sa se randeze direct la valoarea finala — teste deterministe.
@@ -32,6 +33,7 @@ Element.prototype.scrollIntoView ??= () => {};
 
 afterEach(() => {
   cleanup();
+  golesteCacheRaspunsuri();
   localStorage.clear();
   sessionStorage.clear();
 });
