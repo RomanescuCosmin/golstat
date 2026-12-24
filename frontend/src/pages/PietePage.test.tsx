@@ -662,24 +662,29 @@ describe('PietePage — bara compacta de filtre', () => {
   });
 
   it('interval goluri: implicit 1–3, alegi „de la” / „până la” în numere întregi', async () => {
-    const g = (linie: number, p: number) => cotaPiata({ piata: 'GOLURI_PESTE', linie, probabilitate: p });
+    // meciuri peste linie (gazde acasa / oaspeti in deplasare, din 7); 6.5 lipseste = niciun meci
+    const g = (linie: number, gazde: number, oaspeti: number) => cotaPiata({ piata: 'GOLURI_PESTE', linie,
+      probabilitate: (gazde + oaspeti) / 14, numaratoare: numaratoareDin7(gazde, oaspeti) });
     mockGet.mockResolvedValue(pieteZile({ zile: [ziPiete({ data: '2026-07-21', meciuri: [meciPiete({
       fixtureId: 1, gazde: { id: 1, nume: 'City', logo: null }, oaspeti: { id: 2, nume: 'Fulham', logo: null },
-      piete: [g(0.5, 0.92), g(1.5, 0.75), g(2.5, 0.52), g(3.5, 0.3), g(4.5, 0.14), g(5.5, 0.05), g(6.5, 0.02)],
+      piete: [g(0.5, 7, 6), g(1.5, 5, 5), g(2.5, 4, 3), g(3.5, 2, 2), g(4.5, 1, 1), g(5.5, 1, 0)],
     })] })] }));
     randeaza();
     await alegeTip('Interval goluri');
 
     expect(chip('De la')).toHaveTextContent('De la 1');
     expect(chip('Până la')).toHaveTextContent('Până la 3');
-    expect(screen.getByText('62%')).toBeInTheDocument();
+    // 1–3 goluri = 13 − 4 = 9 din 14: procentul e chiar fractia de langa el
+    expect(screen.getByText('64%')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Numărătoare 9\/14/ })).toBeInTheDocument();
     expect(screen.getByText('Între 1 și 3 goluri')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Piața' })).toBeNull();
 
     await alegeOptiune('De la', '2.5');
     await alegeOptiune('Până la', '6.5');
-    // 3–6 goluri = 0.52 − 0.02
+    // 3–6 goluri = 7 − 0 (linia 6.5 lipsa) = 7 din 14
     expect(screen.getByText('50%')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Numărătoare 7\/14/ })).toBeInTheDocument();
     expect(screen.getByText('Între 3 și 6 goluri')).toBeInTheDocument();
   });
 });
@@ -752,7 +757,9 @@ describe('PietePage — numaratoare', () => {
     const buton = await screen.findByRole('button', { name: 'Numărătoare 19/24, cu avertismente' });
     await user.click(buton);
     expect(screen.getByRole('dialog')).toHaveTextContent('Numărătoare19/24');
-    expect(screen.getByText('80%')).toBeInTheDocument();
+    // la goluri procentul afisat e numaratoarea (19/24 = 79%), nu cel trimis (80%)
+    expect(screen.getAllByText('79%').length).toBeGreaterThan(0);
+    expect(screen.queryByText('80%')).toBeNull();
   });
 
   it('piata fara numaratoare ramane afisata, doar fara badge', async () => {

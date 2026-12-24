@@ -334,42 +334,37 @@ describe('interval cornere pe repriza (peste X si sub Y)', () => {
   });
 });
 
-describe('interval goluri (de la a pana la b)', () => {
-  // P(peste x): 0.5 → 0.92, 1.5 → 0.75, 2.5 → 0.52, 3.5 → 0.30, 4.5 → 0.14, 5.5 → 0.05, 6.5 → 0.02
-  const linii: [number, number][] = [[0.5, 0.92], [1.5, 0.75], [2.5, 0.52], [3.5, 0.3], [4.5, 0.14], [5.5, 0.05], [6.5, 0.02]];
+describe('interval goluri (de la a pana la b): numaratoare pura', () => {
+  // meciuri peste x (GA + OD din 7): 0.5 → 13, 1.5 → 10, 2.5 → 7, 3.5 → 4, 4.5 → 2, 5.5 → 1; 6.5 lipseste (0)
+  const linii: [number, number, number][] = [[0.5, 7, 6], [1.5, 5, 5], [2.5, 4, 3], [3.5, 2, 2], [4.5, 1, 1], [5.5, 1, 0]];
   const meci = meciPiete({
-    piete: linii.map(([linie, probabilitate]) => cotaPiata({ piata: 'GOLURI_PESTE', linie, probabilitate })),
+    piete: linii.map(([linie, gazde, oaspeti]) =>
+      cotaPiata({ piata: 'GOLURI_PESTE', linie, probabilitate: (gazde + oaspeti) / 14, esantion: 14,
+        numaratoare: numaratoareDin7(gazde, oaspeti) })),
   });
 
-  it('intre 1 si 3 = P(peste 0.5) − P(peste 3.5)', () => {
+  it('intre 1 si 3 = reusite(peste 0.5) − reusite(peste 3.5), procentul egal cu fractia', () => {
     const c = cotaMeciului(meci, 'GOLURI_INTERVAL', 0.5, 3.5)!;
-    expect(c.probabilitate).toBeCloseTo(0.92 - 0.3, 10);
+    expect(c.numaratoare).toMatchObject({ reusite: 9, total: 14 });
+    expect(c.probabilitate).toBe(9 / 14);
+    expect(c.esantion).toBe(14);
     expect(c.piata).toBe('GOLURI_INTERVAL');
   });
 
-  it('de la 0 goluri: limita de jos e sigura (P = 1)', () => {
-    expect(cotaMeciului(meci, 'GOLURI_INTERVAL', -0.5, 1.5)!.probabilitate).toBeCloseTo(1 - 0.75, 10);
+  it('de la 0 goluri: orice meci trece limita de jos', () => {
+    expect(cotaMeciului(meci, 'GOLURI_INTERVAL', -0.5, 1.5)!.probabilitate).toBe(4 / 14);
   });
 
-  it('exact 2 goluri si 3–6', () => {
-    expect(cotaMeciului(meci, 'GOLURI_INTERVAL', 1.5, 2.5)!.probabilitate).toBeCloseTo(0.75 - 0.52, 10);
-    expect(cotaMeciului(meci, 'GOLURI_INTERVAL', 2.5, 6.5)!.probabilitate).toBeCloseTo(0.52 - 0.02, 10);
+  it('exact 2 goluri; linia de sus lipsa = nicio reusita', () => {
+    expect(cotaMeciului(meci, 'GOLURI_INTERVAL', 1.5, 2.5)!.probabilitate).toBe(3 / 14);
+    expect(cotaMeciului(meci, 'GOLURI_INTERVAL', 2.5, 6.5)!.probabilitate).toBe(7 / 14);
   });
 
-  it('numaratoarea urmeaza intervalul ales', () => {
-    const n = (reusite: number) => ({
-      reusite, total: 7, procent: reusite / 7, seturi: [{ set: 'GA' as const, reusite, total: 7 }], avertismente: [],
+  it('fara numaratoare → nimic, nu procentul modelului', () => {
+    const faraNumaratoare = meciPiete({
+      piete: linii.map(([linie]) => cotaPiata({ piata: 'GOLURI_PESTE', linie, probabilitate: 0.5, numaratoare: null })),
     });
-    const cuNumaratori = meciPiete({
-      piete: linii.map(([linie, probabilitate], i) =>
-        cotaPiata({ piata: 'GOLURI_PESTE', linie, probabilitate, numaratoare: n(7 - i) })),
-    });
-    const reusite = (jos: number, sus: number) =>
-      cotaMeciului(cuNumaratori, 'GOLURI_INTERVAL', jos, sus)!.numaratoare?.reusite;
-    expect(reusite(0.5, 3.5)).toBe(3);
-    expect(reusite(1.5, 2.5)).toBe(1);
-    expect(reusite(-0.5, 2.5)).toBe(2);
-    expect(cotaMeciului(meci, 'GOLURI_INTERVAL', 0.5, 3.5)!.numaratoare).toBeUndefined();
+    expect(cotaMeciului(faraNumaratoare, 'GOLURI_INTERVAL', 0.5, 3.5)).toBeUndefined();
   });
 
   it('implicit 1–3; pastreaza o alegere valida; „peste 2.5” ramas de la Goluri nu e o alegere de interval', () => {
@@ -385,11 +380,29 @@ describe('interval goluri (de la a pana la b)', () => {
     expect(etichetaPiata('intervalGoluri', 'GOLURI_INTERVAL', -0.5, 2.5)).toBe('Între 0 și 2 goluri');
   });
 
-  it('filtrul pe prag si campionatele folosesc aceeasi sansa', () => {
+  it('filtrul pe prag si campionatele folosesc aceeasi numaratoare', () => {
     const zile = [ziPiete({ meciuri: [meci] })];
-    expect(numaraRanduri(filtreaza(zile, 'GOLURI_INTERVAL', 0.5, 62, [], 3.5))).toBe(1);
-    expect(numaraRanduri(filtreaza(zile, 'GOLURI_INTERVAL', 0.5, 63, [], 3.5))).toBe(0);
+    expect(numaraRanduri(filtreaza(zile, 'GOLURI_INTERVAL', 0.5, 64, [], 3.5))).toBe(1);
+    expect(numaraRanduri(filtreaza(zile, 'GOLURI_INTERVAL', 0.5, 65, [], 3.5))).toBe(0);
     expect(ligiDisponibile(zile, 'GOLURI_INTERVAL', 0.5, 60, 3.5)[0]!.numar).toBe(1);
+  });
+});
+
+describe('piete de goluri: procentul afisat = numaratoarea', () => {
+  it('ia procentul din numaratoare cand difera de cel trimis', () => {
+    const meci = meciPiete({
+      piete: [cotaPiata({ piata: 'GG', linie: null, probabilitate: 0.7, numaratoare: numaratoareDin7(5, 4) })],
+    });
+    const c = cotaMeciului(meci, 'GG', null)!;
+    expect(c.probabilitate).toBe(9 / 14);
+    expect(c.cota).toBe(1.56);
+  });
+
+  it('cornerele raman pe procentul trimis', () => {
+    const meci = meciPiete({
+      piete: [cotaPiata({ piata: 'CORNERE_PESTE', linie: 9.5, probabilitate: 0.7, numaratoare: numaratoareDin7(5, 4) })],
+    });
+    expect(cotaMeciului(meci, 'CORNERE_PESTE', 9.5)!.probabilitate).toBe(0.7);
   });
 });
 
