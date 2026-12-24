@@ -65,6 +65,14 @@ const TABURI: Tab[] = [
   { id: 'jucatori', eticheta: 'Șuturi/faulturi jucători' },
 ];
 
+/** Ce înseamnă procentul pe tabul deschis; la goluri e numărătoarea pură (ca la „Pauză sau final egal”). */
+const EXPLICATIE_PROCENT: Record<string, string> = {
+  comparatie:
+    'La goluri procentul e în câte din aceste meciuri s-a întâmplat (ex. 9/14); la cornere și cartonașe e șansa calculată pentru acest meci.',
+  goluri: 'Procentul e în câte din aceste meciuri s-a întâmplat (ex. 9/14).',
+  oricareRepriza: '',
+};
+
 /** Sub atâtea meciuri în spate, cifra e doar orientativă. */
 const PRAG_ESANTION_MIC = 6;
 
@@ -93,7 +101,12 @@ function frecventa(f: FrecventaDto): string {
   return f.total > 0 ? `${f.reusite}/${f.total}` : 'fără date';
 }
 
-/** ✓/✗ la meci terminat: modelul „zice da" de la 50% în sus. */
+/** Piețele de goluri: procentul e chiar numărătoarea, ca procentul și fracția de lângă el să coincidă. */
+function numarat<T extends number | null | undefined>(rata: T, n: NumaratoareDto | undefined): number | T {
+  return n?.procent ?? rata;
+}
+
+/** ✓/✗ la meci terminat: procentul „zice da" de la 50% în sus. */
 function Verdict({ rata, actual }: { rata: number; actual: boolean | null | undefined }) {
   if (actual == null) return null;
   const hit = (rata >= 0.5) === actual;
@@ -199,6 +212,9 @@ function PanouEchipa({
   const loc = useLoc()(acasa);
   const sufixLoc = loc ? ` ${loc}` : '';
   const numaratoare = useNumaratoare();
+  // la goluri procentul e numărătoarea meciurilor echipei; golurile primite de adversar nu intră în el
+  const goluri = unitate === 'goluri';
+  const medieGoluri = forma?.locatie.meciuri.length ? forma.locatie.goluriMarcatePeMeci : null;
   // „a primit cartonașe” s-ar citi drept cartonașele adversarului; cifra e a echipelor care au jucat contra lui
   const primiteDe =
     unitate === 'cartonașe' ? `adversarii lui ${numeEchipa(adversar)}` : `${numeEchipa(adversar)} a primit`;
@@ -228,11 +244,25 @@ function PanouEchipa({
           <div className="flex items-baseline justify-between text-xs text-ink2">
             <span className="font-semibold uppercase tracking-wide">{g.titlu ?? unitate}</span>
             <span>
-              așteptat {formatNumar(g.asteptat)}
+              {goluri ? (medieGoluri != null && `medie ${formatNumar(medieGoluri)}/meci`) : `așteptat ${formatNumar(g.asteptat)}`}
               {g.real != null && <span className="ml-1 font-semibold text-ink">· real {g.real}</span>}
             </span>
           </div>
           {g.linii.map((l) => {
+            const nr = numaratoare(g.cod, l.linie);
+            if (goluri) {
+              return (
+                <LinieBara
+                  key={l.linie}
+                  eticheta={`Peste ${l.linie} ${unitate}`}
+                  rata={numarat(l.probabilitate, nr)}
+                  areDate={l.facuteLocatie.total > 0}
+                  detaliu={nr ? undefined : `${frecventa(l.facuteLocatie)}${sufixLoc}`}
+                  actual={g.real != null ? g.real > l.linie : null}
+                  numaratoare={nr}
+                />
+              );
+            }
             const n = l.facuteLocatie.total + l.primiteAdversarLocatie.total;
             return (
               <LinieBara
@@ -244,7 +274,7 @@ function PanouEchipa({
                   l.primiteAdversarLocatie,
                 )}${n > 0 && n < PRAG_ESANTION_MIC ? ' · orientativ' : ''}`}
                 actual={g.real != null ? g.real > l.linie : null}
-                numaratoare={numaratoare(g.cod, l.linie)}
+                numaratoare={nr}
               />
             );
           })}
@@ -254,7 +284,7 @@ function PanouEchipa({
   );
 }
 
-/** Totalul meciului pe o piață: barele modelului + frecvențele ambelor echipe pe scurt. */
+/** Totalul meciului pe o piață: procentul pe fiecare linie + frecvențele ambelor echipe pe scurt. */
 function TotalMeci({
   titlu,
   piata,
@@ -264,6 +294,7 @@ function TotalMeci({
   sub = [],
   cod,
   codSub,
+  dinNumaratoare = false,
 }: {
   titlu: string;
   piata: PiataStatDto | null | undefined;
@@ -275,6 +306,8 @@ function TotalMeci({
   /** Piețele pentru numărătoare: „peste", respectiv „sub". */
   cod?: CodPiata;
   codSub?: CodPiata;
+  /** Procentul = numărătoarea (goluri), nu șansa calculată. */
+  dinNumaratoare?: boolean;
 }) {
   const loc = useLoc();
   const numaratoare = useNumaratoare();
@@ -294,27 +327,29 @@ function TotalMeci({
       {piata.linii.map((l) => {
         const n = l.gazdeLocatie.total + l.oaspetiLocatie.total;
         if (sub.includes(l.linie)) {
+          const nr = numaratoare(codSub, l.linie);
           return (
             <LinieBara
               key={l.linie}
               eticheta={`Sub ${l.linie} ${unitate}`}
-              rata={1 - l.probabilitate}
+              rata={dinNumaratoare ? numarat(1 - l.probabilitate, nr) : 1 - l.probabilitate}
               areDate={n > 0}
               detaliu={`${frecventa(invers(l.gazdeLocatie))} · ${frecventa(invers(l.oaspetiLocatie))}`}
               actual={totalReal != null ? totalReal < l.linie : null}
-              numaratoare={numaratoare(codSub, l.linie)}
+              numaratoare={nr}
             />
           );
         }
+        const nr = numaratoare(cod, l.linie);
         return (
           <LinieBara
             key={l.linie}
             eticheta={`Peste ${l.linie} ${unitate}`}
-            rata={l.probabilitate}
+            rata={dinNumaratoare ? numarat(l.probabilitate, nr) : l.probabilitate}
             areDate={n > 0}
             detaliu={`${frecventa(l.gazdeLocatie)} · ${frecventa(l.oaspetiLocatie)}`}
             actual={totalReal != null ? totalReal > l.linie : null}
-            numaratoare={numaratoare(cod, l.linie)}
+            numaratoare={nr}
           />
         );
       })}
@@ -322,16 +357,18 @@ function TotalMeci({
   );
 }
 
-/** Reprizele și egalurile: șansa pe meci + în câte meciuri s-a întâmplat la fiecare echipă. */
+/** GG și golurile pe reprize: procentul = numărătoarea, plus în câte meciuri s-a întâmplat la fiecare echipă. */
 function ReprizeSiEgaluri({ s, echipe }: { s: StatisticiAvansateDto; echipe: Echipe }) {
   const numaratoare = useNumaratoare();
   const r = s.rezultat;
-  const fr = (a?: FrecventaDto, b?: FrecventaDto) =>
-    a && b ? `${numeEchipa(echipe.gazde)} ${frecventa(a)} · ${numeEchipa(echipe.oaspeti)} ${frecventa(b)}` : undefined;
+  const fr = (a?: FrecventaDto, b?: FrecventaDto, verb = '') =>
+    a && b
+      ? `${numeEchipa(echipe.gazde)}${verb} ${frecventa(a)} · ${numeEchipa(echipe.oaspeti)}${verb} ${frecventa(b)}`
+      : undefined;
   const are = (a?: FrecventaDto, b?: FrecventaDto) => (a?.total ?? 0) + (b?.total ?? 0) > 0;
   const randuri = [
     { e: 'Ambele marchează', rata: s.gg.probabilitate, a: s.gg.gazdeMarcat, b: s.gg.oaspetiMarcat,
-      actual: r?.ambeleMarcheaza, n: numaratoare('GG') },
+      verb: ' a marcat', actual: r?.ambeleMarcheaza, n: numaratoare('GG') },
     { e: 'Gol în repriza 1', rata: s.reprize?.golRepriza1, a: s.reprize?.repriza1Gazde,
       b: s.reprize?.repriza1Oaspeti, actual: r?.golRepriza1, n: numaratoare('GOLURI_REPRIZA1_PESTE', 0.5) },
     { e: 'Gol în repriza 2', rata: s.reprize?.golRepriza2, a: s.reprize?.repriza2Gazde,
@@ -343,8 +380,8 @@ function ReprizeSiEgaluri({ s, echipe }: { s: StatisticiAvansateDto; echipe: Ech
       {randuri
         .filter((x) => x.rata != null)
         .map((x) => (
-          <LinieBara key={x.e} eticheta={x.e} rata={x.rata as number} areDate={are(x.a, x.b)}
-            detaliu={fr(x.a, x.b)} actual={x.actual} numaratoare={x.n} />
+          <LinieBara key={x.e} eticheta={x.e} rata={numarat(x.rata as number, x.n)} areDate={are(x.a, x.b)}
+            detaliu={fr(x.a, x.b, x.verb)} actual={x.actual} numaratoare={x.n} />
         ))}
     </Card>
   );
@@ -505,16 +542,17 @@ function Comparatie({
 
   const r = s.rezultat;
   const numaratoare = useNumaratoare();
+  const gol = (rata: number | undefined, n: NumaratoareDto | undefined) => ({ rata: rata == null ? rata : numarat(rata, n), n });
   const meci: { eticheta: string; rata: number | undefined; actual?: boolean | null; n?: NumaratoareDto }[] = [
-    { eticheta: 'Peste 1.5 goluri', rata: g15?.probabilitate, actual: r ? r.totalGoluri > 1.5 : null,
-      n: numaratoare('GOLURI_PESTE', 1.5) },
-    { eticheta: 'Peste 2.5 goluri', rata: g25?.probabilitate, actual: r ? r.totalGoluri > 2.5 : null,
-      n: numaratoare('GOLURI_PESTE', 2.5) },
-    { eticheta: 'Ambele marchează', rata: s.gg.probabilitate, actual: r?.ambeleMarcheaza, n: numaratoare('GG') },
-    { eticheta: 'Gol în repriza 1', rata: s.reprize?.golRepriza1, actual: r?.golRepriza1,
-      n: numaratoare('GOLURI_REPRIZA1_PESTE', 0.5) },
-    { eticheta: 'Gol în repriza 2', rata: s.reprize?.golRepriza2, actual: r?.golRepriza2,
-      n: numaratoare('GOLURI_REPRIZA2_PESTE', 0.5) },
+    { eticheta: 'Peste 1.5 goluri', ...gol(g15?.probabilitate, numaratoare('GOLURI_PESTE', 1.5)),
+      actual: r ? r.totalGoluri > 1.5 : null },
+    { eticheta: 'Peste 2.5 goluri', ...gol(g25?.probabilitate, numaratoare('GOLURI_PESTE', 2.5)),
+      actual: r ? r.totalGoluri > 2.5 : null },
+    { eticheta: 'Ambele marchează', ...gol(s.gg.probabilitate, numaratoare('GG')), actual: r?.ambeleMarcheaza },
+    { eticheta: 'Gol în repriza 1', ...gol(s.reprize?.golRepriza1, numaratoare('GOLURI_REPRIZA1_PESTE', 0.5)),
+      actual: r?.golRepriza1 },
+    { eticheta: 'Gol în repriza 2', ...gol(s.reprize?.golRepriza2, numaratoare('GOLURI_REPRIZA2_PESTE', 0.5)),
+      actual: r?.golRepriza2 },
     {
       eticheta: 'Peste 9.5 cornere',
       rata: c95?.probabilitate,
@@ -711,7 +749,7 @@ export function SectiuneStatistici({
             {panouri(s.echipe?.goluri, 'goluri', real?.goluriGazde, real?.goluriOaspeti, false,
               ['GOLURI_GAZDE_PESTE', 'GOLURI_OASPETI_PESTE'])}
             <TotalMeci titlu="Goluri în meci" piata={s.goluri} unitate="goluri" echipe={echipe} cod="GOLURI_PESTE"
-              totalReal={r?.totalGoluri} />
+              totalReal={r?.totalGoluri} dinNumaratoare />
             <IntervalGoluri interval={s.intervalGoluri} gazde={echipe.gazde} oaspeti={echipe.oaspeti}
               totalReal={r?.totalGoluri} numaratori={numaratoare} />
             <ReprizeSiEgaluri s={s} echipe={echipe} />
@@ -786,7 +824,7 @@ export function SectiuneStatistici({
         {locatie === 'toate'
           ? 'Ultimele 7 meciuri ale fiecărei echipe, indiferent de teren'
           : `Ultimele 7 meciuri: ${numeEchipa(gazde)} acasă, ${numeEchipa(oaspeti)} în deplasare`}
-        {competitie === 'curenta' ? ', doar din competiția și sezonul acestui meci' : ''}. {tab !== 'oricareRepriza' && 'Procentul e șansa calculată pentru acest meci.'} „4/7" = în câte meciuri s-a întâmplat. „19/24" de lângă procent = numărătoarea reală pe ultimele 7
+        {competitie === 'curenta' ? ', doar din competiția și sezonul acestui meci' : ''}. {EXPLICATIE_PROCENT[tab] ?? 'Procentul e șansa calculată pentru acest meci.'} „4/7" = în câte meciuri s-a întâmplat. „19/24" de lângă procent = numărătoarea reală pe ultimele 7
         meciuri, după aceleași filtre de competiție și teren.
       </p>
     </section>

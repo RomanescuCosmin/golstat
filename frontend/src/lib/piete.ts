@@ -1,5 +1,5 @@
-import type { CodPiata, CotaPiata, MeciPiete, ZiPiete } from '../api/types';
-import { numaratoareInterval } from './numaratoare';
+import type { CodPiata, CotaPiata, MeciPiete, NumaratoareDto, ZiPiete } from '../api/types';
+import { faraReusite, numaratoareInterval } from './numaratoare';
 
 /**
  * Logica pură a paginii de piețe: ce piețe există, ce linii are fiecare, și cum se filtrează
@@ -43,9 +43,8 @@ export function panaLaDinLinie(linie: number): number {
 }
 
 /**
- * Piețele-interval nu vin de la server: se derivă din liniile „peste" ale aceleiași piețe.
- * Golurile: P(peste X și sub Y) = P(peste X) − P(peste Y), din model.
- * Cornerele pe repriză: numărătoare pură, vezi `INTERVAL_DIN_NUMARATOARE`.
+ * Piețele-interval nu vin de la server: se derivă din numărătorile liniilor „peste" ale aceleiași piețe
+ * (reușite(peste X) − reușite(peste Y)), deci procentul afișat e chiar numărătoarea (11/14 = 79%).
  */
 const SURSA_INTERVAL: Partial<Record<CodPiata, CodPiata>> = {
   CORNERE_REPRIZA1_INTERVAL: 'CORNERE_REPRIZA1_PESTE',
@@ -53,10 +52,16 @@ const SURSA_INTERVAL: Partial<Record<CodPiata, CodPiata>> = {
   GOLURI_INTERVAL: 'GOLURI_PESTE',
 };
 
-/** Intervalele la care procentul afișat este chiar numărătoarea (11/14 = 79%), fără model. */
-const INTERVAL_DIN_NUMARATOARE: ReadonlySet<CodPiata> = new Set<CodPiata>([
-  'CORNERE_REPRIZA1_INTERVAL',
-  'CORNERE_REPRIZA2_INTERVAL',
+/** Piețele de goluri: procentul e numărătoarea pură, deci afișăm exact fracția din badge. */
+const GOLURI_NUMARATE: ReadonlySet<CodPiata> = new Set<CodPiata>([
+  'GOLURI_PESTE',
+  'GOLURI_SUB',
+  'GG',
+  'NG',
+  'GOLURI_GAZDE_PESTE',
+  'GOLURI_OASPETI_PESTE',
+  'GOLURI_REPRIZA1_PESTE',
+  'GOLURI_REPRIZA2_PESTE',
 ]);
 
 /** Liniile trebuie să reflecte constantele din `StatisticiAvansateBuilder` (backend). */
@@ -299,9 +304,13 @@ export function cotaMeciului(
   linieSus: number | null = null,
 ): CotaPiata | undefined {
   const sursa = SURSA_INTERVAL[cod];
-  if (sursa && INTERVAL_DIN_NUMARATOARE.has(cod)) return cotaIntervalNumarat(meci, cod, sursa, linie, linieSus);
-  if (sursa) return cotaInterval(meci, cod, sursa, linie, linieSus);
-  return meci.piete.find((p) => p.piata === cod && (linie == null ? p.linie == null : p.linie === linie));
+  if (sursa) return cotaIntervalNumarat(meci, cod, sursa, linie, linieSus);
+  const cota = meci.piete.find((p) => p.piata === cod && (linie == null ? p.linie == null : p.linie === linie));
+  const procent = cota?.numaratoare?.procent;
+  if (cota && GOLURI_NUMARATE.has(cod) && procent != null && procent > 0 && procent !== cota.probabilitate) {
+    return { ...cota, probabilitate: procent, cota: Math.round(100 / procent) / 100 };
+  }
+  return cota;
 }
 
 function cotaIntervalNumarat(
@@ -312,9 +321,13 @@ function cotaIntervalNumarat(
   sus: number | null,
 ): CotaPiata | undefined {
   if (jos == null || sus == null || sus <= jos) return undefined;
-  const numarat = (linie: number) => meci.piete.find((p) => p.piata === sursa && p.linie === linie)?.numaratoare;
-  const peste = numarat(jos);
-  const numaratoare = peste && numaratoareInterval(peste, numarat(sus));
+  const numarat = (linie: number) =>
+    meci.piete.find((p) => p.piata === sursa && p.linie === linie)?.numaratoare ?? undefined;
+  // „de la 0 goluri” (jos < 0): orice meci trece limita de jos
+  const peste = jos < 0 ? null : numarat(jos);
+  if (peste === undefined) return undefined;
+  const pesteSus = numarat(sus) ?? (cod === 'GOLURI_INTERVAL' ? liniaLipsa(meci, sursa) : undefined);
+  const numaratoare = numaratoareInterval(peste, pesteSus);
   if (!numaratoare?.procent) return undefined;
   return {
     piata: cod,
@@ -326,39 +339,10 @@ function cotaIntervalNumarat(
   };
 }
 
-function cotaInterval(
-  meci: MeciPiete,
-  cod: CodPiata,
-  sursa: CodPiata,
-  jos: number | null,
-  sus: number | null,
-): CotaPiata | undefined {
-  if (jos == null || sus == null || sus <= jos) return undefined;
-  // „peste −0.5” = sigur (de la 0 goluri); eșantionul îl luăm de la orice linie a sursei
-  const peste =
-    jos < 0
-      ? withProbabilitate(meci.piete.find((p) => p.piata === sursa), 1)
-      : meci.piete.find((p) => p.piata === sursa && p.linie === jos);
-  // serverul nu trimite liniile cu P = 0: lipsa liniei de sus înseamnă P(peste Y) = 0
-  const pesteSus = meci.piete.find((p) => p.piata === sursa && p.linie === sus);
-  if (!peste) return undefined;
-  const probabilitate = peste.probabilitate - (pesteSus?.probabilitate ?? 0);
-  if (!Number.isFinite(probabilitate) || probabilitate <= 0) return undefined;
-  return {
-    piata: cod,
-    linie: jos,
-    probabilitate,
-    cota: Math.round(100 / probabilitate) / 100,
-    esantion: peste.esantion,
-    numaratoare:
-      jos < 0 || peste.numaratoare
-        ? numaratoareInterval(jos < 0 ? null : peste.numaratoare!, pesteSus?.numaratoare, probabilitate)
-        : undefined,
-  };
-}
-
-function withProbabilitate(cota: CotaPiata | undefined, probabilitate: number): CotaPiata | undefined {
-  return cota && { ...cota, probabilitate };
+/** Serverul nu trimite liniile de goluri cu 0%: lipsa liniei de sus = nicio reușită pe aceleași seturi. */
+function liniaLipsa(meci: MeciPiete, sursa: CodPiata): NumaratoareDto | undefined {
+  const oricare = meci.piete.find((p) => p.piata === sursa && p.numaratoare)?.numaratoare;
+  return oricare ? faraReusite(oricare) : undefined;
 }
 
 export interface RandPiete {

@@ -9,7 +9,7 @@ import { Spinner } from '../ui/Spinner';
 
 /**
  * Verdictul pe piețe al unui meci TERMINAT: fiecare linie primește ✓ verde sau ✗ roșu, după cum
- * partea favorizată de model (probabilitate ≥ 50%) s-a potrivit sau nu cu ce s-a întâmplat.
+ * partea favorizată de procent (≥ 50%) s-a potrivit sau nu cu ce s-a întâmplat.
  *
  * Refolosește `SectiuneStatistici` din previzualizare în loc să dubleze logica: acolo badge-urile
  * de rezultat există deja pentru toate piețele și — important — deosebesc „fără date" (furnizorul

@@ -206,7 +206,7 @@ export interface MediiEchipaDto {
   totalGeneral: number | null;
 }
 
-/** O linie x.5: probabilitatea MODELATA (0..1) pe meci + frecventele empirice per fereastra. */
+/** O linie x.5: procentul (0..1) pe meci — la goluri numaratoarea pura — + frecventele empirice per fereastra. */
 export interface LinieStatDto {
   linie: number;
   probabilitate: number;
@@ -223,7 +223,7 @@ export interface PiataStatDto {
   oaspeti: MediiEchipaDto;
 }
 
-/** GG (ambele marcheaza): probabilitate modelata + marcat/primit pe ferestrele de locatie. */
+/** GG (ambele marcheaza): procentul (numaratoarea) + marcat/primit pe ferestrele de locatie. */
 export interface GgDto {
   probabilitate: number;
   gazdeMarcat: FrecventaDto;
@@ -351,7 +351,7 @@ export interface StatisticiAvansateDto {
 }
 
 /**
- * Oglinda `IntervalGoluriDto`: `distributie[k]` = P(meciul are exact k goluri), ultima poziție = „7+”;
+ * Oglinda `IntervalGoluriDto`: `distributie[k]` = P(exact k goluri) din model, folosita doar pentru numarul de pozitii (ultima = „7+”);
  * `totaluri*` = golurile totale din meciurile ferestrei fiecărei echipe (cel mai recent primul).
  */
 export interface IntervalGoluriDto {

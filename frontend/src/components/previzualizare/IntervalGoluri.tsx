@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { EchipaDto, IntervalGoluriDto, NumaratoarePiataDto } from '../../api/types';
+import type { EchipaDto, IntervalGoluriDto, NumaratoareDto, NumaratoarePiataDto } from '../../api/types';
 import { numeEchipa } from '../../lib/echipa';
 import { formatRata } from '../../lib/format';
-import { cautaNumaratoare, numaratoareInterval, textEsantion } from '../../lib/numaratoare';
+import { cautaNumaratoare, faraReusite, numaratoareInterval, textEsantion } from '../../lib/numaratoare';
 import { culoareProbabilitate } from '../ui/BaraProbabilitatePiata';
 import { Badge } from '../ui/Badge';
 import { BadgeNumaratoare } from '../ui/BadgeNumaratoare';
@@ -11,11 +11,6 @@ import { ChipSelect } from '../ui/ChipSelect';
 
 /** Intervalul arătat la intrare: 1–3 goluri. */
 const IMPLICIT: [number, number] = [1, 3];
-
-/** P(între a și b goluri) = suma distribuției pe a..b. */
-export function sansaInterval(distributie: number[], a: number, b: number): number {
-  return distributie.slice(a, b + 1).reduce((s, p) => s + p, 0);
-}
 
 function inInterval(total: number, a: number, b: number): boolean {
   return total >= a && total <= b;
@@ -26,9 +21,29 @@ function frecventa(totaluri: number[], a: number, b: number): string {
   return `${totaluri.filter((t) => inInterval(t, a, b)).length}/${totaluri.length}`;
 }
 
+/** Cât din meciuri s-au terminat cu fiecare total (0 … ultima poziție = „mai multe”). */
+export function distributieNumarata(totaluri: number[], pozitii: number): number[] {
+  const numar = Array.from({ length: pozitii }, () => 0);
+  totaluri.forEach((t) => (numar[Math.min(t, pozitii - 1)] += 1));
+  return numar.map((n) => (totaluri.length > 0 ? n / totaluri.length : 0));
+}
+
+/** Numărătoarea intervalului din liniile „peste” ale meciului; lipsa liniei de sus = niciun meci peste ea. */
+function numaratoareDinLinii(
+  numaratori: NumaratoarePiataDto[] | undefined,
+  a: number,
+  b: number,
+): NumaratoareDto | undefined {
+  const jos = a === 0 ? null : cautaNumaratoare(numaratori, 'GOLURI_PESTE', a - 0.5);
+  if (jos === undefined) return undefined;
+  const oricare = numaratori?.find((n) => n.piata === 'GOLURI_PESTE')?.numaratoare;
+  const sus = cautaNumaratoare(numaratori, 'GOLURI_PESTE', b + 0.5) ?? (oricare && faraReusite(oricare));
+  return numaratoareInterval(jos, sus);
+}
+
 /**
- * „Interval goluri”: alegi de la câte până la câte goluri, iar cardul arată șansa modelului, în câte
- * din ultimele meciuri ale fiecărei echipe s-a întâmplat și distribuția pe fiecare total (0…6, 7+).
+ * „Interval goluri”: alegi de la câte până la câte goluri, iar cardul arată în câte din ultimele meciuri
+ * ale celor două echipe s-a întâmplat (procentul = numărătoarea) și cum s-au împărțit pe totaluri (0…6, 7+).
  */
 export function IntervalGoluri({
   interval,
@@ -48,16 +63,17 @@ export function IntervalGoluri({
   if (!interval || interval.distributie.length < 2) return null;
 
   const maxim = interval.distributie.length - 2; // ultima poziție = „mai multe”
-  const rata = sansaInterval(interval.distributie, a, b);
-  const celMaiMare = Math.max(...interval.distributie, 0.0001);
+  const totaluri = [...interval.totaluriGazde, ...interval.totaluriOaspeti];
+  const numaratoare = numaratoareDinLinii(numaratori, a, b);
+  const rata =
+    numaratoare?.procent ??
+    (totaluri.length > 0 ? totaluri.filter((t) => inInterval(t, a, b)).length / totaluri.length : Number.NaN);
+  const valid = Number.isFinite(rata);
+  const distributie = distributieNumarata(totaluri, interval.distributie.length);
+  const celMaiMare = Math.max(...distributie, 0.0001);
   const culoare = culoareProbabilitate(rata);
   const eticheta = a === b ? `Exact ${a} goluri` : `Între ${a} și ${b} goluri`;
-  const actual = totalReal != null ? inInterval(totalReal, a, b) : null;
-  const jos = a === 0 ? null : cautaNumaratoare(numaratori, 'GOLURI_PESTE', a - 0.5);
-  const numaratoare =
-    jos === undefined
-      ? undefined
-      : numaratoareInterval(jos, cautaNumaratoare(numaratori, 'GOLURI_PESTE', b + 0.5), rata);
+  const actual = totalReal != null && valid ? inInterval(totalReal, a, b) : null;
   const esantion = numaratoare ? textEsantion(numaratoare) : null;
   const optiuni = (de: number, pana: number) =>
     Array.from({ length: pana - de + 1 }, (_, i) => ({ valoare: String(de + i), eticheta: String(de + i) }));
@@ -77,7 +93,7 @@ export function IntervalGoluri({
       <div className="mt-3 flex items-center justify-between gap-2 text-sm">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="font-semibold text-ink">
-            {eticheta} <span className={culoare.text}>— {formatRata(rata)}</span>
+            {eticheta} <span className={culoare.text}>— {valid ? formatRata(rata) : '—'}</span>
           </span>
           {numaratoare && <BadgeNumaratoare numaratoare={numaratoare} />}
           {esantion && <span className="text-[11px] text-ink2">{esantion}</span>}
@@ -95,11 +111,11 @@ export function IntervalGoluri({
         </span>
       </div>
       <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-ink2/15">
-        <div className={`h-full rounded-full ${culoare.bara}`} style={{ width: `${Math.round(rata * 100)}%` }} />
+        <div className={`h-full rounded-full ${culoare.bara}`} style={{ width: valid ? `${Math.round(rata * 100)}%` : '0%' }} />
       </div>
 
-      <ol className="mt-4 grid grid-cols-8 gap-1.5" aria-label="Șansa pe fiecare total de goluri">
-        {interval.distributie.map((p, k) => {
+      <ol className="mt-4 grid grid-cols-8 gap-1.5" aria-label="În cât din meciuri s-a ajuns la fiecare total de goluri">
+        {distributie.map((p, k) => {
           const ales = k <= maxim && inInterval(k, a, b);
           return (
             <li key={k} className="flex flex-col items-center gap-1">

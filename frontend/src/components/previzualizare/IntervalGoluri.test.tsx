@@ -1,11 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
-import { IntervalGoluri, sansaInterval } from './IntervalGoluri';
+import { IntervalGoluri, distributieNumarata } from './IntervalGoluri';
 
 const gazde = { id: 1, nume: 'Parma', logo: null };
 const oaspeti = { id: 2, nume: 'AS Roma', logo: null };
-// P(exact k goluri), k = 0..6, ultima = 7+
+// distributia modelului vine in continuare de la server, dar nu mai intra in procent
 const distributie = [0.08, 0.17, 0.23, 0.22, 0.16, 0.09, 0.03, 0.02];
 const interval = { distributie, totaluriGazde: [0, 2, 3, 5, 1, 2, 4], totaluriOaspeti: [1, 1, 3, 0, 2] };
 
@@ -15,15 +15,16 @@ async function alege(titlu: string, valoare: string) {
 }
 
 describe('IntervalGoluri', () => {
-  test('sansaInterval = suma distributiei pe a..b', () => {
-    expect(sansaInterval(distributie, 1, 3)).toBeCloseTo(0.62, 10);
-    expect(sansaInterval(distributie, 2, 2)).toBeCloseTo(0.23, 10);
+  test('distributia pe totaluri = cat din meciuri, ultima pozitie = mai multe', () => {
+    expect(distributieNumarata([0, 2, 2, 9], 4)).toEqual([0.25, 0, 0.5, 0.25]);
+    expect(distributieNumarata([], 3)).toEqual([0, 0, 0]);
   });
 
-  test('implicit 1–3: procentul modelului si in cate meciuri din fereastra s-a intamplat', () => {
+  test('implicit 1–3: procentul = in cate meciuri din fereastra s-a intamplat (8/12), nu modelul', () => {
     render(<IntervalGoluri interval={interval} gazde={gazde} oaspeti={oaspeti} />);
     expect(screen.getByText('Între 1 și 3 goluri')).toBeInTheDocument();
-    expect(screen.getByText(/62/)).toBeInTheDocument();
+    expect(screen.getByText(/67%/)).toBeInTheDocument();
+    expect(screen.queryByText(/62%/)).not.toBeInTheDocument();
     // gazde: 2, 3, 1, 2 → 4/7; oaspeti: 1, 1, 3, 2 → 4/5
     expect(screen.getByText('Parma 4/7 · AS Roma 4/5')).toBeInTheDocument();
   });
@@ -42,7 +43,8 @@ describe('IntervalGoluri', () => {
 
   test('numaratoarea se recalculeaza la schimbarea limitelor', async () => {
     const totaluri = [interval.totaluriGazde, interval.totaluriOaspeti];
-    const numaratori = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5].map((linie) => {
+    // fara 6.5: serverul nu trimite linia pe care n-a trecut-o niciun meci
+    const numaratori = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5].map((linie) => {
       const seturi = totaluri.map((t, i) => ({
         set: i === 0 ? ('GA' as const) : ('OD' as const), reusite: t.filter((x) => x > linie).length, total: t.length,
       }));
@@ -52,12 +54,17 @@ describe('IntervalGoluri', () => {
     });
     render(<IntervalGoluri interval={interval} gazde={gazde} oaspeti={oaspeti} numaratori={numaratori} />);
     expect(screen.getByRole('button', { name: /^Numărătoare 8\/12/ })).toBeInTheDocument();
+    expect(screen.getByText(/67%/)).toBeInTheDocument();
 
     await alege('De la', '0');
     expect(screen.getByRole('button', { name: /^Numărătoare 10\/12/ })).toBeInTheDocument();
     await alege('De la', '2');
     await alege('Până la', '2');
     expect(screen.getByRole('button', { name: /^Numărătoare 3\/12/ })).toBeInTheDocument();
+    expect(screen.getByText(/— 25%/)).toBeInTheDocument();
+
+    await alege('Până la', '6');
+    expect(screen.getByRole('button', { name: /^Numărătoare 7\/12/ })).toBeInTheDocument();
   });
 
   test('„Până la” nu ofera valori sub „De la”', async () => {

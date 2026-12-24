@@ -392,7 +392,7 @@ describe('SectiuneStatistici — „Toate meciurile" (fara regula acasa/deplasar
 describe('SectiuneStatistici — numaratoarea reala', () => {
   const lista = [
     { piata: 'CORNERE_GAZDE_PESTE' as const, linie: 3.5, numaratoare: numaratoare() },
-    { piata: 'GOLURI_PESTE' as const, linie: 2.5, numaratoare: numaratoare({ reusite: 12, total: 28, avertismente: [] ,
+    { piata: 'GOLURI_PESTE' as const, linie: 2.5, numaratoare: numaratoare({ reusite: 12, total: 28, procent: 12 / 28, avertismente: [],
       seturi: ['GA', 'GT', 'OD', 'OT'].map((set) => ({ set: set as 'GA', reusite: 3, total: 7 })) }) },
   ];
 
@@ -411,6 +411,31 @@ describe('SectiuneStatistici — numaratoarea reala', () => {
   test('sansele meciului din Comparatie au si ele numaratoarea', () => {
     randeaza(statistici(), { numaratoare: lista });
     expect(screen.getByRole('button', { name: 'Numărătoare 12/28' })).toBeInTheDocument();
+  });
+
+  test('la goluri procentul e numaratoarea (12/28 = 43%), nu sansa calculata (62%)', () => {
+    randeaza(statistici(), { numaratoare: lista });
+    expect(screen.getByText(/— 43%/)).toBeInTheDocument();
+    expect(screen.queryByText(/— 62%/)).toBeNull();
+  });
+
+  test('Goluri: panoul echipei fara golurile primite de adversar si fara „așteptat”; media din forma', async () => {
+    const user = userEvent.setup();
+    const goluri = piataEchipa({ gazde: [{ linie: 1.5, probabilitate: 0.7, facuteLocatie: f(4, 7),
+      facuteGeneral: f(4, 7), primiteAdversarLocatie: f(6, 7) }] });
+    randeaza(statistici({ echipe: { ...statisticiAvansate().echipe!, goluri } }), {
+      formaGazde: formaEchipa({ locatie: fereastraForma({ goluriMarcatePeMeci: 1.4 }) }),
+      numaratoare: [{ piata: 'GOLURI_GAZDE_PESTE', linie: 1.5,
+        numaratoare: numaratoare({ reusite: 4, total: 7, procent: 4 / 7, avertismente: [],
+          seturi: [{ set: 'GA', reusite: 4, total: 7 }] }) }],
+    });
+    await tab(user, 'Goluri');
+    expect(screen.getByRole('button', { name: 'Numărătoare 4/7' })).toBeInTheDocument();
+    expect(screen.getAllByText(/— 57%/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/a primit/)).toBeNull();
+    expect(screen.queryByText(/așteptat/)).toBeNull();
+    expect(screen.getByText(/medie 1,4\/meci/)).toBeInTheDocument();
+    expect(screen.getByText(/Procentul e în câte din aceste meciuri s-a întâmplat/)).toBeInTheDocument();
   });
 
   test('fara numaratoare nu apare niciun badge', async () => {

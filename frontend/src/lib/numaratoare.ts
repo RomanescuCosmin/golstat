@@ -72,18 +72,15 @@ export function areAvertismente(n: NumaratoareDto): boolean {
 
 /** Pragurile avertismentelor, oglinda constantelor din `Numaratoare.java`. */
 const MIN_REUSITE = 5;
-const DIVERGENTA_MAXIMA = 0.15;
 
 /**
  * Numărătoarea unui interval „peste X și sub Y”, din cele două numărători „peste” ale aceleiași piețe: ele
  * numără aceleași meciuri, deci reușite(interval) = reușite(peste X) − reușite(peste Y) pe fiecare set.
  * `jos` = `null` când intervalul începe de la 0 (orice meci trece limita de jos).
- * `probabilitate` = procentul modelului, pentru avertismentul de divergență; lipsă la piețele fără model.
  */
 export function numaratoareInterval(
   jos: NumaratoareDto | null,
   sus: NumaratoareDto | null | undefined,
-  probabilitate?: number,
 ): NumaratoareDto | undefined {
   if (!sus) return undefined;
   const seturi = sus.seturi.map((s) => {
@@ -99,8 +96,12 @@ export function numaratoareInterval(
     avertismente.push('SUB_5_DIN_7');
   }
   if (procent == null) avertismente.push('FARA_MECIURI');
-  else if (probabilitate != null && Math.abs(probabilitate - procent) > DIVERGENTA_MAXIMA + 1e-9) avertismente.push('DIVERGENTA_MODEL');
   return { reusite, total, procent, seturi, avertismente };
+}
+
+/** Aceleași seturi, fără nicio reușită: linia „peste” pe care n-a trecut-o niciun meci (serverul nu trimite 0%). */
+export function faraReusite(n: NumaratoareDto): NumaratoareDto {
+  return { ...n, reusite: 0, procent: n.total > 0 ? 0 : null, seturi: n.seturi.map((s) => ({ ...s, reusite: 0 })) };
 }
 
 /** Numărătoarea unei piețe a meciului, după aceeași cheie (piață, linie) ca lista de piețe. */

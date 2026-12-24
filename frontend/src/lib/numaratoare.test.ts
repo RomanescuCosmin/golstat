@@ -89,7 +89,7 @@ describe('numaratoare', () => {
       });
 
     it('peste X si sub Y = diferenta reusitelor, pe fiecare set', () => {
-      const r = numaratoareInterval(n(7, 6), n(2, 1), 0.7)!;
+      const r = numaratoareInterval(n(7, 6), n(2, 1))!;
       expect(textSeturi(r)).toBe('GA 5/7 · OD 5/7');
       expect(textNumaratoare(r)).toBe('10/14');
       expect(r.procent).toBeCloseTo(10 / 14, 10);
@@ -97,18 +97,18 @@ describe('numaratoare', () => {
     });
 
     it('de la 0: orice meci trece limita de jos', () => {
-      expect(textNumaratoare(numaratoareInterval(null, n(2, 1), 0.8)!)).toBe('11/14');
+      expect(textNumaratoare(numaratoareInterval(null, n(2, 1))!)).toBe('11/14');
     });
 
     it('avertismentele se recalculeaza pe interval', () => {
-      expect(numaratoareInterval(n(4, 5, 6), n(2, 1, 6), 0.9)!.avertismente).toEqual([
-        'SET_INCOMPLET', 'SUB_5_DIN_7', 'DIVERGENTA_MODEL',
+      expect(numaratoareInterval(n(4, 5, 6), n(2, 1, 6))!.avertismente).toEqual([
+        'SET_INCOMPLET', 'SUB_5_DIN_7',
       ]);
-      expect(numaratoareInterval(null, n(0, 0, 0), 0.5)!.avertismente).toEqual(['SET_INCOMPLET', 'FARA_MECIURI']);
+      expect(numaratoareInterval(null, n(0, 0, 0))!.avertismente).toEqual(['SET_INCOMPLET', 'FARA_MECIURI']);
     });
 
     it('fara numaratoarea liniei de sus → nimic', () => {
-      expect(numaratoareInterval(n(7, 6), undefined, 0.5)).toBeUndefined();
+      expect(numaratoareInterval(n(7, 6), undefined)).toBeUndefined();
     });
   });
 
