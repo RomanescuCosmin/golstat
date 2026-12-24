@@ -89,6 +89,30 @@ class PrevizualizareCacheTest {
     }
 
     @Test
+    void preincalzire_calculeazaOdataSiCerereaPrimesteRezultatulGata() throws Exception {
+        cuStatus("NS");
+        PrevizualizareMeciDto dto = mock(PrevizualizareMeciDto.class);
+        when(preview.previzualizare(7L, false, false)).thenReturn(dto);
+        when(jucatori.pentruMeci(7L, false, false)).thenReturn(mock(StatisticiJucatoriDto.class));
+        PrevizualizareCache c = cache(120);
+        Fixture f = fixtures.findById(7L).orElseThrow();
+
+        assertThat(c.preincalzeste(f)).isTrue();
+        assertThat(c.preincalzeste(f)).isFalse();
+        assertThat(c.previzualizare(7L, false, false)).isSameAs(dto);
+        c.jucatori(7L, false, false);
+        verify(preview, times(1)).previzualizare(7L, false, false);
+        verify(jucatori, times(1)).pentruMeci(7L, false, false);
+    }
+
+    @Test
+    void preincalzire_oprita_nuCalculeaza() throws Exception {
+        cuStatus("NS");
+        assertThat(cache(0).preincalzeste(fixtures.findById(7L).orElseThrow())).isFalse();
+        verify(preview, never()).previzualizare(7L, false, false);
+    }
+
+    @Test
     void eroare_nuSePastreaza() {
         when(jucatori.pentruMeci(7L, false, false)).thenThrow(new PredictionNotFoundException(7L));
         PrevizualizareCache c = cache(120);

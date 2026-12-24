@@ -13,8 +13,10 @@ import ro.golstat.common.GolstatConstants.FixtureStatus;
 
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Pastreaza pagina unui meci (previzualizarea si statisticile jucatorilor) si o reface in fundal dupa
@@ -35,6 +37,7 @@ public class PrevizualizareCache {
     private final MatchPreviewService preview;
     private final StatisticiJucatoriService jucatori;
     private final FixtureRepository fixtures;
+    private final Executor executor;
     private final LoadingCache<Cheie, PrevizualizareMeciDto> previzualizari;
     private final LoadingCache<Cheie, StatisticiJucatoriDto> statisticiJucatori;
 
@@ -42,27 +45,59 @@ public class PrevizualizareCache {
     public PrevizualizareCache(MatchPreviewService preview, StatisticiJucatoriService jucatori,
                                FixtureRepository fixtures,
                                @Value("${golstat.previzualizare.cache-secunde:0}") long secunde,
+                               @Value("${golstat.previzualizare.expirare-minute:15}") long expirareMinute,
+                               @Value("${golstat.previzualizare.marime:120}") int marime,
                                CalculFundal fundal) {
-        this(preview, jucatori, fixtures, secunde, Ticker.systemTicker(), fundal.executor());
+        this(preview, jucatori, fixtures, secunde, Duration.ofMinutes(expirareMinute), marime,
+                Ticker.systemTicker(), fundal.executor());
     }
 
     PrevizualizareCache(MatchPreviewService preview, StatisticiJucatoriService jucatori, FixtureRepository fixtures,
                         long secunde, Ticker ticker, Executor executor) {
+        this(preview, jucatori, fixtures, secunde, EXPIRARE, MARIME, ticker, executor);
+    }
+
+    PrevizualizareCache(MatchPreviewService preview, StatisticiJucatoriService jucatori, FixtureRepository fixtures,
+                        long secunde, Duration expirare, int marime, Ticker ticker, Executor executor) {
         this.preview = preview;
         this.jucatori = jucatori;
         this.fixtures = fixtures;
-        this.previzualizari = secunde <= 0 ? null : construieste(secunde, ticker, executor,
+        this.executor = executor;
+        this.previzualizari = secunde <= 0 ? null : construieste(secunde, expirare, marime, ticker, executor,
                 k -> preview.previzualizare(k.fixtureId(), k.doarCompetitia(), k.faraLocatie()));
-        this.statisticiJucatori = secunde <= 0 ? null : construieste(secunde, ticker, executor,
+        this.statisticiJucatori = secunde <= 0 ? null : construieste(secunde, expirare, marime, ticker, executor,
                 k -> jucatori.pentruMeci(k.fixtureId(), k.doarCompetitia(), k.faraLocatie()));
     }
 
-    private static <V> LoadingCache<Cheie, V> construieste(long secunde, Ticker ticker, Executor executor,
+    /**
+     * Calculeaza pagina meciului cu filtrele implicite (toate competitiile, acasa/deplasare separat), daca
+     * lipseste. Ruleaza pe firul de calcul din fundal si asteapta, ca meciurile sa se faca pe rand.
+     *
+     * @return true daca s-a calculat acum
+     */
+    public boolean preincalzeste(Fixture f) throws Exception {
+        if (previzualizari == null || f.getStatusShort() == null) {
+            return false;
+        }
+        Cheie cheie = new Cheie(f.getId(), false, false, f.getStatusShort());
+        Cheie cheieJucatori = new Cheie(f.getId(), false, false, null);
+        if (previzualizari.getIfPresent(cheie) != null && statisticiJucatori.getIfPresent(cheieJucatori) != null) {
+            return false;
+        }
+        CompletableFuture.runAsync(() -> {
+            previzualizari.get(cheie);
+            statisticiJucatori.get(cheieJucatori);
+        }, executor).get(2, TimeUnit.MINUTES);
+        return true;
+    }
+
+    private static <V> LoadingCache<Cheie, V> construieste(long secunde, Duration expirare, int marime,
+                                                           Ticker ticker, Executor executor,
                                                            java.util.function.Function<Cheie, V> calcul) {
         return Caffeine.newBuilder()
                 .refreshAfterWrite(Duration.ofSeconds(secunde))
-                .expireAfterWrite(EXPIRARE)
-                .maximumSize(MARIME)
+                .expireAfterWrite(expirare)
+                .maximumSize(marime)
                 .ticker(ticker)
                 .executor(executor)
                 .build(calcul::apply);
