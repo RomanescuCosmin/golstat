@@ -7,6 +7,8 @@ import ro.golstat.api.preview.StatisticiAvansateDto;
 import ro.golstat.api.preview.StatisticiAvansateDto.CornereReprizeDto;
 import ro.golstat.api.preview.StatisticiAvansateDto.EgaluriDto;
 import ro.golstat.api.preview.StatisticiAvansateDto.FrecventaDto;
+import ro.golstat.api.preview.StatisticiAvansateDto.GgDto;
+import ro.golstat.api.preview.StatisticiAvansateDto.IntervalGoluriDto;
 import ro.golstat.api.preview.StatisticiAvansateDto.LinieDto;
 import ro.golstat.api.preview.StatisticiAvansateDto.LinieEchipaDto;
 import ro.golstat.api.preview.StatisticiAvansateDto.PiataDto;
@@ -24,17 +26,38 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Pasul de dupa {@code StatisticiAvansateBuilder}, identic pe pagina de meci si pe {@code /piete}: (0) la „pauza sau final
- * egal” procentul devine numaratoarea pura pe esantionul filtrului, (1) amestecul
- * cu numaratoarea pe cornerele gazdelor/oaspetilor si cartonasele meciului ({@link BlendNumaratoare}), (2) plasa
- * de consistenta ({@link Consistenta}): gol in repriza ≤ gol in meci, golurile unei echipe ≤ golurile meciului,
- * P(peste x) necrescator pe fiecare set de linii. Orice corectie de consistenta se logheaza WARN — e un semn ca
- * un model a deraiat.
+ * Pasul de dupa {@code StatisticiAvansateBuilder}, identic pe pagina de meci si pe {@code /piete}:
+ * <ol start="0">
+ *   <li>pietele de goluri si „pauza sau final egal” devin numaratoarea pura pe esantionul filtrului
+ *   (reusite / meciuri, ex. 9/14 = 64.29%): liniile de goluri ale meciului, GG, golurile fiecarei echipe, golul si
+ *   peste 1.5 in fiecare repriza si intervalul de goluri. Fara niciun meci cu date ramane modelul;</li>
+ *   <li>amestecul cu numaratoarea pe cornerele gazdelor/oaspetilor si cartonasele meciului ({@link BlendNumaratoare});</li>
+ *   <li>plasa de consistenta ({@link Consistenta}) DOAR pe procentele modelului: gol in repriza ≤ gol in meci,
+ *   golurile unei echipe ≤ golurile meciului, P(peste x) necrescator pe fiecare set de linii. Numaratorile nu se
+ *   ating (sunt consistente prin constructie pe acelasi esantion, iar o corectie ar desparti procentul de fractia
+ *   afisata). Orice corectie se logheaza WARN — e un semn ca un model a deraiat.</li>
+ * </ol>
  */
 public final class AjustarePiete {
 
     private static final Logger log = LoggerFactory.getLogger(AjustarePiete.class);
     private static final double EPS = 1e-9;
+
+    /** Ce piete de goluri vin din numaratoare: golurile meciului/echipelor/GG au acelasi esantion, reprizele pe al lor. */
+    private record Numarate(boolean goluri, boolean repriza1, boolean repriza2) {
+
+        static final Numarate NIMIC = new Numarate(false, false, false);
+
+        static Numarate din(NumaratoareMeci n) {
+            return new Numarate(areDate(n, CodPiata.GOLURI_PESTE), areDate(n, CodPiata.GOLURI_REPRIZA1_PESTE),
+                    areDate(n, CodPiata.GOLURI_REPRIZA2_PESTE));
+        }
+
+        private static boolean areDate(NumaratoareMeci n, CodPiata cod) {
+            Rezultat r = n.rezultat(cod, 0.5);
+            return r != null && r.total() > 0;
+        }
+    }
 
     private AjustarePiete() {
     }
@@ -43,9 +66,10 @@ public final class AjustarePiete {
         if (s == null) {
             return null;
         }
-        StatisticiAvansateDto amestecat = numaratoare != null ? amesteca(s, numaratoare) : s;
+        Numarate numarate = numaratoare != null ? Numarate.din(numaratoare) : Numarate.NIMIC;
+        StatisticiAvansateDto amestecat = numaratoare != null ? amesteca(s, numaratoare, numarate) : s;
         List<String> corectii = new ArrayList<>();
-        StatisticiAvansateDto out = consistenta(amestecat, corectii);
+        StatisticiAvansateDto out = consistenta(amestecat, numarate, corectii);
         if (!corectii.isEmpty()) {
             log.warn("Consistenta piete, meciul {}: {}", fixtureId, String.join("; ", corectii));
         }
@@ -54,7 +78,7 @@ public final class AjustarePiete {
 
     // ---------------- amestec ----------------
 
-    private static StatisticiAvansateDto amesteca(StatisticiAvansateDto s, NumaratoareMeci n) {
+    private static StatisticiAvansateDto amesteca(StatisticiAvansateDto s, NumaratoareMeci n, Numarate numarate) {
         PiataDto cartonase = s.cartonase() == null ? null : new PiataDto(s.cartonase().linii().stream()
                 .map(l -> cuProbabilitate(l, amestec(Tip.CARTONASE_TOTAL, CodPiata.CARTONASE_PESTE, l.linie(),
                         l.probabilitate(), n)))
@@ -69,15 +93,90 @@ public final class AjustarePiete {
                             CodPiata.CORNERE_OASPETI_PESTE, l.linie(), l.probabilitate(), n))).toList()),
                     echipe.cartonase(), echipe.goluri());
         }
-        return egalDinNumaratoare(new StatisticiAvansateDto(s.goluri(), s.gg(), s.cornere(), s.faulturi(),
+        StatisticiAvansateDto amestecat = new StatisticiAvansateDto(s.goluri(), s.gg(), s.cornere(), s.faulturi(),
                 cartonase, s.suturi(), s.suturiPePoarta(), s.egaluri(), s.reprize(), s.rezultat(), echipe,
-                s.cornereReprize(), s.intervalGoluri()), n);
+                s.cornereReprize(), s.intervalGoluri());
+        return egalDinNumaratoare(goluriDinNumaratoare(amestecat, n, numarate), n);
+    }
+
+    /**
+     * Decizia utilizatorului: toate pietele de goluri afiseaza numaratoarea pura pe esantionul filtrului — aceeasi
+     * fractie si acelasi procent pe Piete, in Statistici si in legenda. Esantionul golurilor e comun (meciurile cu
+     * scor), al fiecarei reprize e al ei (meciurile cu scor la pauza); fara meciuri ramane modelul.
+     */
+    private static StatisticiAvansateDto goluriDinNumaratoare(StatisticiAvansateDto s, NumaratoareMeci n,
+                                                              Numarate numarate) {
+        PiataDto goluri = s.goluri();
+        GgDto gg = s.gg();
+        PieteEchipeDto echipe = s.echipe();
+        IntervalGoluriDto interval = s.intervalGoluri();
+        if (numarate.goluri()) {
+            if (goluri != null) {
+                goluri = new PiataDto(goluri.linii().stream()
+                        .map(l -> cuProbabilitate(l, procent(n, CodPiata.GOLURI_PESTE, l.linie(), l.probabilitate())))
+                        .toList(), goluri.gazde(), goluri.oaspeti());
+            }
+            if (gg != null) {
+                gg = new GgDto(procent(n, CodPiata.GG, null, gg.probabilitate()), gg.gazdeMarcat(), gg.gazdePrimit(),
+                        gg.oaspetiMarcat(), gg.oaspetiPrimit());
+            }
+            if (echipe != null && echipe.goluri() != null) {
+                PiataEchipaDto g = echipe.goluri();
+                echipe = new PieteEchipeDto(echipe.cornere(), echipe.cartonase(),
+                        new PiataEchipaDto(g.asteptareGazde(), g.asteptareOaspeti(),
+                                g.gazde().stream().map(l -> cuProbabilitate(l, procent(n, CodPiata.GOLURI_GAZDE_PESTE,
+                                        l.linie(), l.probabilitate()))).toList(),
+                                g.oaspeti().stream().map(l -> cuProbabilitate(l, procent(n,
+                                        CodPiata.GOLURI_OASPETI_PESTE, l.linie(), l.probabilitate()))).toList()));
+            }
+            if (interval != null && interval.distributie() != null && interval.distributie().size() >= 2) {
+                interval = intervalDinNumaratoare(interval.distributie().size(), n);
+            }
+        }
+        ReprizeDto reprize = s.reprize();
+        if (reprize != null && (numarate.repriza1() || numarate.repriza2())) {
+            reprize = new ReprizeDto(
+                    numarate.repriza1() ? procent(n, CodPiata.GOLURI_REPRIZA1_PESTE, 0.5, reprize.golRepriza1())
+                            : reprize.golRepriza1(),
+                    numarate.repriza2() ? procent(n, CodPiata.GOLURI_REPRIZA2_PESTE, 0.5, reprize.golRepriza2())
+                            : reprize.golRepriza2(),
+                    reprize.repriza1Gazde(), reprize.repriza1Oaspeti(), reprize.repriza2Gazde(),
+                    reprize.repriza2Oaspeti(),
+                    numarate.repriza1() ? procent(n, CodPiata.GOLURI_REPRIZA1_PESTE, 1.5, reprize.peste15Repriza1())
+                            : reprize.peste15Repriza1(),
+                    numarate.repriza2() ? procent(n, CodPiata.GOLURI_REPRIZA2_PESTE, 1.5, reprize.peste15Repriza2())
+                            : reprize.peste15Repriza2());
+        }
+        return new StatisticiAvansateDto(goluri, gg, s.cornere(), s.faulturi(), s.cartonase(), s.suturi(),
+                s.suturiPePoarta(), s.egaluri(), reprize, s.rezultat(), echipe, s.cornereReprize(), interval);
+    }
+
+    /**
+     * Distributia din numaratoare: {@code d[k]} = p(peste k−0.5) − p(peste k+0.5), fiecare p rotunjit ca pe linii,
+     * deci sumele din pagina („intre a si b”, liniile „peste” derivate) dau exact procentele liniilor numarate.
+     * Totalurile per echipa sunt ale aceluiasi esantion.
+     */
+    private static IntervalGoluriDto intervalDinNumaratoare(int marime, NumaratoareMeci n) {
+        List<Double> d = new ArrayList<>(marime);
+        double peste = 1.0;
+        for (int k = 0; k < marime - 1; k++) {
+            double urmator = procent(n, CodPiata.GOLURI_PESTE, k + 0.5, 0);
+            d.add(rotunjit(peste - urmator));
+            peste = urmator;
+        }
+        d.add(peste);
+        return new IntervalGoluriDto(d, n.totaluriGoluri(true), n.totaluriGoluri(false));
+    }
+
+    /** Procentul numaratorii pure (reusite / meciuri); fara meciuri cu date, {@code model}. */
+    static double procent(NumaratoareMeci n, CodPiata cod, Double linie, double model) {
+        Rezultat r = n.rezultat(cod, linie);
+        return r == null || r.total() == 0 ? model : rotunjit((double) r.reusite() / r.total());
     }
 
     /**
      * Decizia utilizatorului (2026-12-01): la „pauza sau final egal” procentul afisat e numaratoarea pura pe esantionul
-     * filtrului (reusite / meciuri, ex. 12/14 = 86%) — aceeasi cifra pe Piete, in Statistici si in legenda. Fara
-     * niciun meci cu date ramane procentul modelului. Golurile raman pe model.
+     * filtrului (reusite / meciuri, ex. 12/14 = 86%). Fara niciun meci cu date ramane procentul modelului.
      */
     private static StatisticiAvansateDto egalDinNumaratoare(StatisticiAvansateDto s, NumaratoareMeci n) {
         Rezultat egal = n.rezultat(CodPiata.PAUZA_SAU_FINAL_EGAL, null);
@@ -113,20 +212,29 @@ public final class AjustarePiete {
 
     // ---------------- consistenta ----------------
 
-    private static StatisticiAvansateDto consistenta(StatisticiAvansateDto s, List<String> corectii) {
-        PiataDto goluri = monoton(s.goluri(), "goluri", corectii);
+    private static StatisticiAvansateDto consistenta(StatisticiAvansateDto s, Numarate numarate,
+                                                     List<String> corectii) {
+        PiataDto goluri = numarate.goluri() ? s.goluri() : monoton(s.goluri(), "goluri", corectii);
         StatisticiAvansateDto partial = cu(s, goluri, s.cornere(), s.faulturi(), s.cartonase(), s.suturi(),
                 s.suturiPePoarta(), s.reprize(), s.echipe(), s.cornereReprize());
         PesteMeci pesteMeci = linie -> pesteMeci(partial, linie);
 
         ReprizeDto reprize = s.reprize();
         if (reprize != null) {
-            double r1 = plafon(reprize.golRepriza1(), pesteMeci.aplica(0.5), "gol R1 > gol in meci", corectii);
-            double r2 = plafon(reprize.golRepriza2(), pesteMeci.aplica(0.5), "gol R2 > gol in meci", corectii);
-            double r1p15 = plafon(plafon(reprize.peste15Repriza1(), pesteMeci.aplica(1.5), "R1 peste 1.5 > meci peste 1.5",
-                    corectii), r1, "R1 peste 1.5 > R1 peste 0.5", corectii);
-            double r2p15 = plafon(plafon(reprize.peste15Repriza2(), pesteMeci.aplica(1.5), "R2 peste 1.5 > meci peste 1.5",
-                    corectii), r2, "R2 peste 1.5 > R2 peste 0.5", corectii);
+            double r1 = reprize.golRepriza1();
+            double r1p15 = reprize.peste15Repriza1();
+            if (!numarate.repriza1()) {
+                r1 = plafon(r1, pesteMeci.aplica(0.5), "gol R1 > gol in meci", corectii);
+                r1p15 = plafon(plafon(r1p15, pesteMeci.aplica(1.5), "R1 peste 1.5 > meci peste 1.5", corectii),
+                        r1, "R1 peste 1.5 > R1 peste 0.5", corectii);
+            }
+            double r2 = reprize.golRepriza2();
+            double r2p15 = reprize.peste15Repriza2();
+            if (!numarate.repriza2()) {
+                r2 = plafon(r2, pesteMeci.aplica(0.5), "gol R2 > gol in meci", corectii);
+                r2p15 = plafon(plafon(r2p15, pesteMeci.aplica(1.5), "R2 peste 1.5 > meci peste 1.5", corectii),
+                        r2, "R2 peste 1.5 > R2 peste 0.5", corectii);
+            }
             reprize = new ReprizeDto(r1, r2, reprize.repriza1Gazde(), reprize.repriza1Oaspeti(),
                     reprize.repriza2Gazde(), reprize.repriza2Oaspeti(), r1p15, r2p15);
         }
@@ -136,7 +244,7 @@ public final class AjustarePiete {
             echipe = new PieteEchipeDto(
                     monotonEchipa(echipe.cornere(), "cornere echipa", corectii),
                     monotonEchipa(echipe.cartonase(), "cartonase echipa", corectii),
-                    goluriEchipa(echipe.goluri(), pesteMeci, corectii));
+                    numarate.goluri() ? echipe.goluri() : goluriEchipa(echipe.goluri(), pesteMeci, corectii));
         }
 
         CornereReprizeDto cornereReprize = s.cornereReprize();

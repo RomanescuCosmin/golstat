@@ -30,6 +30,7 @@ public record StatisticiAvansateDto(
      * Interval de goluri: {@code distributie[k]} = P(meciul are exact k goluri), ultima pozitie = „mai
      * multe”; suma = 1, deci P(intre a si b) = suma pozitiilor a..b. {@code totaluri*} = golurile totale din
      * meciurile ferestrei de locatie a fiecarei echipe (cel mai recent primul), pentru „a din b meciuri”.
+     * Dupa {@code AjustarePiete} ambele vin din numaratoare (acelasi esantion ca procentele de goluri).
      */
     public record IntervalGoluriDto(List<Double> distributie, List<Integer> totaluriGazde,
                                     List<Integer> totaluriOaspeti) {

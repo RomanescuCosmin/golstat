@@ -131,7 +131,7 @@ class AjustarePieteTest {
     }
 
     @Test
-    void pauzaSauFinalEgal_numaratoarePura_golurileRamanPeModel() {
+    void pauzaSauFinalEgal_siGolurile_numaratoarePura() {
         // fiecare meci 1-1 cu 0-0 la pauza: „pauza sau final egal” iese in toate 14
         List<MeciNumarat> g = new ArrayList<>();
         List<MeciNumarat> o = new ArrayList<>();
@@ -148,14 +148,121 @@ class AjustarePieteTest {
 
         StatisticiAvansateDto out = AjustarePiete.aplica(s, n, 1L);
 
-        assertEquals(0.70, out.goluri().linii().get(0).probabilitate(), 1e-9, "golurile raman pe model");
-        assertEquals(0.45, out.goluri().linii().get(1).probabilitate(), 1e-9);
-        assertEquals(0.50, out.gg().probabilitate(), 1e-9);
         assertEquals(1.0, out.egaluri().pauzaSauFinal(), 1e-9);
         assertEquals(new FrecventaDto(14, 14), out.egaluri().pauzaSauFinalTotal());
         assertEquals(new FrecventaDto(7, 7), out.egaluri().pauzaSauFinalGazde());
-        assertEquals(0.70, out.reprize().golRepriza1(), 1e-9);
-        assertEquals(List.of(0.10, 0.20, 0.25, 0.2, 0.15, 0.05, 0.03, 0.02), out.intervalGoluri().distributie());
+        // toate 1-1 (0-0 la pauza): peste 1.5 14/14, peste 2.5 0/14, GG 14/14, gol in R1 0/14
+        assertEquals(1.0, out.goluri().linii().get(0).probabilitate(), 1e-9);
+        assertEquals(0.0, out.goluri().linii().get(1).probabilitate(), 1e-9);
+        assertEquals(1.0, out.gg().probabilitate(), 1e-9);
+        assertEquals(0.0, out.reprize().golRepriza1(), 1e-9);
+        assertEquals(1.0, out.reprize().golRepriza2(), 1e-9);
+        assertEquals(List.of(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0), out.intervalGoluri().distributie());
+    }
+
+    // ---------------- goluri din numaratoare ----------------
+
+    /**
+     * Gazdele acasa (G-O, pauza): 2-1 (1-0), 3-0 (2-0), 1-1 (0-0), 2-2 (1-1), 0-0 (0-0), 4-1 (2-1), 1-2 (0-1).
+     * Oaspetii in deplasare (gazdele lor primele): 1-2 (1-0), 0-1 (0-0), 2-2 (1-1), 3-1 (0-0), 1-0 (1-0), 0-0 (0-0),
+     * 2-1 (1-1). Totaluri: 3,3,2,4,0,5,3 si 3,1,4,4,1,0,3.
+     */
+    private static NumaratoareMeci numaratoareGoluri() {
+        int[][] gazde = {{2, 1, 1, 0}, {3, 0, 2, 0}, {1, 1, 0, 0}, {2, 2, 1, 1}, {0, 0, 0, 0}, {4, 1, 2, 1}, {1, 2, 0, 1}};
+        int[][] oaspeti = {{1, 2, 1, 0}, {0, 1, 0, 0}, {2, 2, 1, 1}, {3, 1, 0, 0}, {1, 0, 1, 0}, {0, 0, 0, 0}, {2, 1, 1, 1}};
+        List<MeciNumarat> g = new ArrayList<>();
+        List<MeciNumarat> o = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            g.add(meciGoluri(100 + i, GAZDE, 50 + i, i, gazde[i][0], gazde[i][1], gazde[i][2], gazde[i][3]));
+            o.add(meciGoluri(200 + i, 60 + i, OASPETI, i, oaspeti[i][0], oaspeti[i][1], oaspeti[i][2], oaspeti[i][3]));
+        }
+        return new NumaratoareMeci(GAZDE, OASPETI, g, o, RataLigii.goala(), Numaratoare.Mod.LOCATIE);
+    }
+
+    @Test
+    void goluri_toatePieteleDinNumaratoarePura() {
+        NumaratoareMeci n = numaratoareGoluri();
+        PiataEchipaDto echipa = new PiataEchipaDto(1.5, 1.0, List.of(linieEchipa(0.5, 0.30)),
+                List.of(linieEchipa(0.5, 0.20)));
+        StatisticiAvansateDto s = new StatisticiAvansateDto(goluri(0.50, 0.50, 0.50),
+                new GgDto(0.50, null, null, null, null), null, null, null, null, null, null,
+                new ReprizeDto(0.50, 0.50, null, null, null, null, 0.20, 0.20), null,
+                new PieteEchipeDto(null, null, echipa), null,
+                new IntervalGoluriDto(List.of(0.10, 0.20, 0.25, 0.2, 0.15, 0.05, 0.03, 0.02), List.of(9), List.of(9)));
+
+        StatisticiAvansateDto out = AjustarePiete.aplica(s, n, 1L);
+
+        assertEquals(0.7143, out.goluri().linii().get(0).probabilitate(), 1e-9, "peste 1.5: 10/14");
+        assertEquals(0.6429, out.goluri().linii().get(1).probabilitate(), 1e-9, "peste 2.5: 9/14");
+        assertEquals(0.2857, out.goluri().linii().get(2).probabilitate(), 1e-9, "peste 3.5: 4/14");
+        assertEquals(0.6429, out.gg().probabilitate(), 1e-9, "GG: 9/14");
+        assertEquals(0.7857, out.echipe().goluri().gazde().get(0).probabilitate(), 1e-9, "gazdele peste 0.5: 11/14");
+        assertEquals(0.7143, out.echipe().goluri().oaspeti().get(0).probabilitate(), 1e-9, "oaspetii peste 0.5: 10/14");
+        assertEquals(0.6429, out.reprize().golRepriza1(), 1e-9, "gol R1: 9/14");
+        assertEquals(0.3571, out.reprize().peste15Repriza1(), 1e-9, "R1 peste 1.5: 5/14");
+        assertEquals(0.7857, out.reprize().golRepriza2(), 1e-9, "gol R2: 11/14");
+        assertEquals(0.5714, out.reprize().peste15Repriza2(), 1e-9, "R2 peste 1.5: 8/14");
+        // procentul afisat = fractia numaratorii de pe aceeasi cheie (piata, linie)
+        Numaratoare.Rezultat r = n.rezultat(CodPiata.GOLURI_PESTE, 2.5);
+        assertEquals(9, r.reusite());
+        assertEquals(14, r.total());
+    }
+
+    @Test
+    void intervalGoluri_dinNumaratoare_sumeleDauLiniile() {
+        NumaratoareMeci n = numaratoareGoluri();
+        StatisticiAvansateDto s = new StatisticiAvansateDto(goluri(0.50, 0.50, 0.50), null, null, null, null, null,
+                null, null, null, null, null, null,
+                new IntervalGoluriDto(List.of(0.10, 0.20, 0.25, 0.2, 0.15, 0.05, 0.03, 0.02), List.of(9), List.of(9)));
+
+        IntervalGoluriDto interval = AjustarePiete.aplica(s, n, 1L).intervalGoluri();
+
+        // peste 0.5..6.5: 12, 10, 9, 4, 1, 0, 0 din 14
+        assertEquals(List.of(0.1429, 0.1428, 0.0714, 0.3572, 0.2143, 0.0714, 0.0, 0.0), interval.distributie());
+        assertEquals(List.of(3, 3, 2, 4, 0, 5, 3), interval.totaluriGazde());
+        assertEquals(List.of(3, 1, 4, 4, 1, 0, 3), interval.totaluriOaspeti());
+        double peste25 = 1 - interval.distributie().subList(0, 3).stream().mapToDouble(Double::doubleValue).sum();
+        assertEquals(0.6429, peste25, 1e-9);
+    }
+
+    @Test
+    void goluriNumarate_nuSuntPlafonateDeConsistenta() {
+        // gazdele: cel mai nou meci 0-0 fara scor la pauza, apoi 7 de 1-0 (1-0 la pauza). Meci peste 0.5 = 6/7,
+        // dar gol in R1 = 7/7 (esantionul reprizei sare meciul fara pauza): procentul ramane fractia, nu se plafoneaza
+        List<MeciNumarat> g = new ArrayList<>();
+        g.add(new MeciNumarat(99, T0, GAZDE, 49, 0, 0, null, null, null, null, null, null, null, null,
+                null, null, null, null));
+        for (int i = 1; i <= 7; i++) {
+            g.add(meciGoluri(100 + i, GAZDE, 50 + i, i, 1, 0, 1, 0));
+        }
+        NumaratoareMeci n = new NumaratoareMeci(GAZDE, OASPETI, g, List.of(), RataLigii.goala(),
+                Numaratoare.Mod.LOCATIE);
+        PiataDto goluri = new PiataDto(List.of(linie(0.5, 0.50), linie(1.5, 0.40)), null, null);
+        StatisticiAvansateDto s = dto(goluri, new ReprizeDto(0.50, 0.50, null, null, null, null, 0.20, 0.20),
+                null, null, null);
+
+        StatisticiAvansateDto out = AjustarePiete.aplica(s, n, 1L);
+
+        assertEquals(0.8571, out.goluri().linii().get(0).probabilitate(), 1e-9, "meci peste 0.5: 6/7");
+        assertEquals(1.0, out.reprize().golRepriza1(), 1e-9, "gol R1: 7/7, neplafonat");
+    }
+
+    @Test
+    void goluri_faraMeciuriNumarate_ramanPeModel() {
+        NumaratoareMeci n = new NumaratoareMeci(GAZDE, OASPETI, List.of(), List.of(), RataLigii.goala(),
+                Numaratoare.Mod.LOCATIE);
+        List<Double> distributie = List.of(0.10, 0.20, 0.25, 0.2, 0.15, 0.05, 0.03, 0.02);
+        StatisticiAvansateDto s = new StatisticiAvansateDto(goluri(0.70, 0.45, 0.25),
+                new GgDto(0.55, null, null, null, null), null, null, null, null, null, null,
+                new ReprizeDto(0.70, 0.75, null, null, null, null, 0.30, 0.35), null, null, null,
+                new IntervalGoluriDto(distributie, List.of(), List.of()));
+
+        StatisticiAvansateDto out = AjustarePiete.aplica(s, n, 1L);
+
+        assertEquals(s.goluri(), out.goluri());
+        assertEquals(0.55, out.gg().probabilitate(), 1e-9);
+        assertEquals(s.reprize(), out.reprize());
+        assertEquals(distributie, out.intervalGoluri().distributie());
     }
 
     // ---------------- ajutoare ----------------
@@ -164,6 +271,12 @@ class AjustarePieteTest {
                                     int cartG, int cartO) {
         return new MeciNumarat(id, T0.minusDays(zileInUrma), gazde, oaspeti, 1, 1, 0, 0, corG, corO, 10, 10,
                 cartG, cartO, null, null, null, null);
+    }
+
+    private static MeciNumarat meciGoluri(long id, long gazde, long oaspeti, int zileInUrma, int gG, int gO,
+                                          int htG, int htO) {
+        return new MeciNumarat(id, T0.minusDays(zileInUrma), gazde, oaspeti, gG, gO, htG, htO, null, null, null, null,
+                null, null, null, null, null, null);
     }
 
     private static double round(double p) {

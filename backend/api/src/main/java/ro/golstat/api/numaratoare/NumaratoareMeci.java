@@ -62,6 +62,22 @@ public final class NumaratoareMeci {
         return cache.computeIfAbsent(new Cheie(cod, linie), k -> numara(d, linie != null ? linie : 0));
     }
 
+    /**
+     * Golurile totale ale meciurilor pe care le numara pietele de goluri pentru gazde (GA, la „Toate meciurile” GT)
+     * sau oaspeti (OD / OT): primele {@value Numaratoare#FEREASTRA} cu scor, cele mai noi primele.
+     */
+    public List<Integer> totaluriGoluri(boolean pentruGazde) {
+        long echipa = pentruGazde ? gazde : oaspeti;
+        List<MeciNumarat> istoric = pentruGazde ? istoricGazde : istoricOaspeti;
+        return istoric.stream()
+                .filter(m -> mod == Numaratoare.Mod.GENERAL || (pentruGazde ? m.gazde() : m.oaspeti()) == echipa)
+                .map(m -> m.vedere(echipa))
+                .filter(v -> v.gS() != null && v.gO() != null)
+                .limit(Numaratoare.FEREASTRA)
+                .map(v -> v.gS() + v.gO())
+                .toList();
+    }
+
     public Double rataLigii(CodPiata cod, Double linie) {
         return rataLigii.rata(cod, linie);
     }
