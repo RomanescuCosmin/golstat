@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useStareSesiune } from '../hooks/useStareSesiune';
-import { ApiError, getMeciuriZi } from '../api/client';
+import { ApiError, getMeciuriZi, meciuriZiDinCache } from '../api/client';
 import type { LigaZi } from '../api/types';
 import { CardCompetitie } from '../components/meciuri/CardCompetitie';
 import { CaruselLive } from '../components/meciuri/CaruselLive';
@@ -30,14 +30,17 @@ export function MeciuriPage() {
 
   useEffect(() => {
     let anulat = false;
-    setLoading(true);
+    // ultima listă a zilei apare imediat; cea proaspătă o înlocuiește când sosește
+    const pastrat = meciuriZiDinCache(dataISO);
+    if (pastrat) setLigi(pastrat.ligi);
+    setLoading(!pastrat);
     setEroare(null);
     getMeciuriZi(dataISO)
       .then((rezultat) => {
         if (!anulat) setLigi(rezultat.ligi);
       })
       .catch((e: unknown) => {
-        if (!anulat) {
+        if (!anulat && !pastrat) {
           setLigi([]);
           setEroare(e instanceof ApiError ? e : new ApiError(0, 'Eroare neașteptată', String(e)));
         }

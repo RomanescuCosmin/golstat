@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStareSesiune } from '../hooks/useStareSesiune';
-import { ApiError, getPieteZile, type FiltruCompetitie, type FiltruLocatie, type Perioada } from '../api/client';
+import { ApiError, getPieteZile, pieteZileDinCache, type FiltruCompetitie, type FiltruLocatie, type Perioada } from '../api/client';
 import { ComutatorCompetitie } from '../components/ui/ComutatorCompetitie';
 import { ComutatorLocatie } from '../components/ui/ComutatorLocatie';
 import { ComutatorOre } from '../components/ui/ComutatorOre';
 import { CalendarPerioada } from '../components/ui/CalendarPerioada';
 import { citesteFiltruCompetitie, citesteFiltruLocatie, salveazaFiltruCompetitie, salveazaFiltruLocatie } from '../lib/filtruCompetitie';
 import type { CodPiata, PieteZile } from '../api/types';
+import { dataIso, perioadaImplicita } from '../lib/perioadaPiete';
 import { FiltrePiete } from '../components/piete/FiltrePiete';
 import { SectiuneZiPiete } from '../components/piete/SectiuneZiPiete';
 import { PageLayout } from '../components/layout/PageLayout';
@@ -29,14 +30,6 @@ import {
   linieValida,
   numaraRanduri,
 } from '../lib/piete';
-
-/** Data locală ISO (YYYY-MM-DD), decalată cu `zile`. */
-function dataIso(zile = 0): string {
-  const d = new Date();
-  d.setDate(d.getDate() + zile);
-  const z = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
-}
 
 /** Ora curentă, reîmprospătată la minut cât timp e activ filtrul pe ore (meciurile ies din fereastră când încep). */
 function useAcum(activ: boolean): number {
@@ -67,8 +60,13 @@ function useAzi(): string {
   return azi;
 }
 
-function perioadaImplicita(): Perioada {
-  return { de: dataIso(), pana: dataIso(2) };
+/** Ce era păstrat poate conține meciuri care au început între timp; serverul nu le-ar mai trimite. */
+function faraIncepute(d: PieteZile, acum: number): PieteZile {
+  return {
+    zile: d.zile
+      .map((z) => ({ ...z, meciuri: z.meciuri.filter((m) => new Date(m.kickoff).getTime() > acum) }))
+      .filter((z) => z.meciuri.length > 0),
+  };
 }
 
 /** Perioada maximă acceptată de server (zile). */
@@ -111,14 +109,17 @@ export function PietePage() {
 
   useEffect(() => {
     let anulat = false;
-    setLoading(true);
+    // ultimele piețe pentru aceiași parametri apar imediat; cele proaspete le înlocuiesc când sosesc
+    const pastrat = pieteZileDinCache(3, competitie, perioada, locatie);
+    if (pastrat) setDate(faraIncepute(pastrat, Date.now()));
+    setLoading(!pastrat);
     setEroare(null);
     getPieteZile(3, competitie, perioada, locatie)
       .then((rezultat) => {
         if (!anulat) setDate(rezultat);
       })
       .catch((e: unknown) => {
-        if (!anulat) {
+        if (!anulat && !pastrat) {
           setDate(null);
           setEroare(e instanceof ApiError ? e : new ApiError(0, 'Eroare neașteptată', String(e)));
         }

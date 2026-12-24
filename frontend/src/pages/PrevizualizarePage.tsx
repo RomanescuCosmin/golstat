@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ApiError, getPrevizualizare, type FiltruCompetitie, type FiltruLocatie } from '../api/client';
+import { ApiError, getPrevizualizare, previzualizareDinCache, type FiltruCompetitie, type FiltruLocatie } from '../api/client';
 import type { PrevizualizareMeciDto } from '../api/types';
 import { FormaEchipe } from '../components/previzualizare/FormaEchipe';
 import { ClasamentMeci } from '../components/previzualizare/ClasamentMeci';
@@ -20,7 +20,7 @@ import { PageLayout } from '../components/layout/PageLayout';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
-import { Spinner } from '../components/ui/Spinner';
+import { Skeleton, SkeletonCard } from '../components/ui/Skeleton';
 import { Taburi, type Tab } from '../components/ui/Taburi';
 import { IconCalendar, IconChart, IconShield, IconStar, IconTrophy } from '../components/ui/icons';
 
@@ -56,7 +56,10 @@ export function PrevizualizarePage() {
       return;
     }
     let anulat = false;
-    setLoading(true);
+    // ultima previzualizare a meciului apare imediat; cea proaspătă o înlocuiește (sau arată 404 dacă a început)
+    const pastrat = previzualizareDinCache(id, competitie, locatie);
+    if (pastrat) setDate(pastrat);
+    setLoading(!pastrat);
     setEroare(null);
     getPrevizualizare(id, competitie, locatie)
       .then((rezultat) => {
@@ -97,8 +100,20 @@ export function PrevizualizarePage() {
       </nav>
 
       {loading && !date && (
-        <div className="flex justify-center py-20">
-          <Spinner size={36} />
+        <div className="space-y-4" role="status" aria-label="Se încarcă">
+          <Card className="p-5">
+            <div className="flex items-center justify-between gap-4">
+              <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
+              <div className="flex flex-1 flex-col items-center gap-2">
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-3 w-28" />
+              </div>
+              <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
+            </div>
+            <Skeleton className="mt-5 h-3 w-full" />
+          </Card>
+          <SkeletonCard randuri={4} />
+          <SkeletonCard randuri={3} />
         </div>
       )}
 

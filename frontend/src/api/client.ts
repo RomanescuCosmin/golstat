@@ -1,4 +1,5 @@
 import type { ClasamentDetaliat, JucatorSezon, MeciCentral, MeciForma, MeciLive, MeciScurt, PaginaCompetitie, PaginaEchipa, PaginaJucator, PieteZile, PredictieMeciDto, PrevizualizareMeciDto, Program, ProgramZiGrupat, RezultatCautare, StatisticiJucatoriDto, StatisticiLiga } from './types';
+import { cuCache, dinCache } from './cacheRaspunsuri';
 
 const BASE = '/api';
 
@@ -159,17 +160,38 @@ export type FiltruCompetitie = 'toate' | 'curenta';
  */
 export type FiltruLocatie = 'separat' | 'toate';
 
+/** GET al cărui ultim răspuns se păstrează, ca pagina să-l poată arăta imediat la următoarea vizită. */
+function requestPastrat<T>(path: string): Promise<T> {
+  return cuCache(path, () => request<T>(path));
+}
+
+function filtreMeci(competitie: FiltruCompetitie, locatie: FiltruLocatie): string {
+  const parametri = new URLSearchParams();
+  if (competitie === 'curenta') parametri.set('competitie', 'curenta');
+  if (locatie !== 'separat') parametri.set('locatie', locatie);
+  const query = parametri.toString();
+  return query ? `?${query}` : '';
+}
+
+function calePrevizualizare(fixtureId: number, competitie: FiltruCompetitie, locatie: FiltruLocatie): string {
+  return `/v1/predictii/meciuri/${fixtureId}/previzualizare${filtreMeci(competitie, locatie)}`;
+}
+
 export function getPrevizualizare(
   fixtureId: number,
   competitie: FiltruCompetitie = 'toate',
   locatie: FiltruLocatie = 'separat',
 ): Promise<PrevizualizareMeciDto> {
-  const parametri = new URLSearchParams();
-  if (competitie === 'curenta') parametri.set('competitie', 'curenta');
-  if (locatie !== 'separat') parametri.set('locatie', locatie);
-  const query = parametri.toString();
-  const sufix = query ? `?${query}` : '';
-  return request<PrevizualizareMeciDto>(`/v1/predictii/meciuri/${fixtureId}/previzualizare${sufix}`);
+  return requestPastrat<PrevizualizareMeciDto>(calePrevizualizare(fixtureId, competitie, locatie));
+}
+
+/** Ultima previzualizare primită pentru aceleași filtre (afișată până sosește cea proaspătă). */
+export function previzualizareDinCache(
+  fixtureId: number,
+  competitie: FiltruCompetitie = 'toate',
+  locatie: FiltruLocatie = 'separat',
+): PrevizualizareMeciDto | null {
+  return dinCache<PrevizualizareMeciDto>(calePrevizualizare(fixtureId, competitie, locatie));
 }
 
 /** Șuturi pe poartă și faulturi pe jucător, pentru ambele echipe ale meciului. */
@@ -178,11 +200,7 @@ export function getStatisticiJucatori(
   competitie: FiltruCompetitie = 'toate',
   locatie: FiltruLocatie = 'separat',
 ): Promise<StatisticiJucatoriDto> {
-  const parametri = new URLSearchParams();
-  if (competitie === 'curenta') parametri.set('competitie', 'curenta');
-  if (locatie !== 'separat') parametri.set('locatie', locatie);
-  const query = parametri.toString();
-  return request<StatisticiJucatoriDto>(`/v1/predictii/meciuri/${fixtureId}/jucatori${query ? `?${query}` : ''}`);
+  return request<StatisticiJucatoriDto>(`/v1/predictii/meciuri/${fixtureId}/jucatori${filtreMeci(competitie, locatie)}`);
 }
 
 /** Programul meciurilor viitoare (toate competitiile) pe urmatoarele `zile` (1..14), grupat pe zi/liga. */
@@ -192,8 +210,16 @@ export function getProgram(zile = 7): Promise<Program> {
 
 /** Meciurile unei zile (`data` "YYYY-MM-DD", implicit azi) din toate ligile europene, grupate pe competitie. */
 export function getMeciuriZi(data?: string): Promise<ProgramZiGrupat> {
-  const qs = data ? `?data=${data}` : '';
-  return request<ProgramZiGrupat>(`/v1/meciuri/zi${qs}`);
+  return requestPastrat<ProgramZiGrupat>(caleMeciuriZi(data));
+}
+
+function caleMeciuriZi(data?: string): string {
+  return `/v1/meciuri/zi${data ? `?data=${data}` : ''}`;
+}
+
+/** Ultima listă primită pentru ziua dată; scorurile din ea pot fi vechi, deci se reîmprospătează imediat. */
+export function meciuriZiDinCache(data?: string): ProgramZiGrupat | null {
+  return dinCache<ProgramZiGrupat>(caleMeciuriZi(data));
 }
 
 /** Meciurile in desfasurare acum (orice competitie), din DB. */
@@ -269,6 +295,10 @@ export function getPieteZile(
   perioada?: Perioada,
   locatie: FiltruLocatie = 'separat',
 ): Promise<PieteZile> {
+  return requestPastrat<PieteZile>(calePieteZile(zile, competitie, perioada, locatie));
+}
+
+function calePieteZile(zile: number, competitie: FiltruCompetitie, perioada: Perioada | undefined, locatie: FiltruLocatie) {
   const params = new URLSearchParams({ zile: String(zile) });
   if (competitie === 'curenta') params.set('competitie', 'curenta');
   if (locatie !== 'separat') params.set('locatie', locatie);
@@ -276,5 +306,15 @@ export function getPieteZile(
     params.set('de', perioada.de);
     params.set('pana', perioada.pana);
   }
-  return request<PieteZile>(`/v1/piete/zile?${params.toString()}`);
+  return `/v1/piete/zile?${params.toString()}`;
+}
+
+/** Ultimele piețe primite pentru aceiași parametri (afișate până sosesc cele proaspete). */
+export function pieteZileDinCache(
+  zile = 3,
+  competitie: FiltruCompetitie = 'toate',
+  perioada?: Perioada,
+  locatie: FiltruLocatie = 'separat',
+): PieteZile | null {
+  return dinCache<PieteZile>(calePieteZile(zile, competitie, perioada, locatie));
 }

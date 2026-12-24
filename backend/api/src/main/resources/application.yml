@@ -1,4 +1,8 @@
 spring:
+  task:
+    scheduling:
+      pool:
+        size: 3            # bucla LIVE, preincalzirile si joburile zilnice nu se mai asteapta una pe alta
   application:
     name: golstat-api
   mvc:

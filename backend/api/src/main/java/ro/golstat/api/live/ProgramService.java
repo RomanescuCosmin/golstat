@@ -38,13 +38,15 @@ public class ProgramService {
     private final TeamRepository teams;
     private final LeagueRepository leagues;
     private final PredictionService predictions;
+    private final PredictiiZiCache predictiiZi;
 
     public ProgramService(FixtureRepository fixtures, TeamRepository teams, LeagueRepository leagues,
-                          PredictionService predictions) {
+                          PredictionService predictions, PredictiiZiCache predictiiZi) {
         this.fixtures = fixtures;
         this.teams = teams;
         this.leagues = leagues;
         this.predictions = predictions;
+        this.predictiiZi = predictiiZi;
     }
 
     public ProgramDto program(int zile) {
@@ -83,7 +85,9 @@ public class ProgramService {
         Map<Long, Team> echipe = teamsById(found);
         Map<Long, League> ligiById = leaguesById(found);
         // 1X2 per meci (bara de probabilitate), ieftin: istoric fara rang + medii cache-uite
-        Map<Long, PredictieMeciDto> pred = predictions.predictBatch(found, echipe);
+        Map<Long, PredictieMeciDto> pred = predictiiZi != null
+                ? predictiiZi.predictii(zi, found, echipe)
+                : predictions.predictBatch(found, echipe);
 
         // liga → meciuri, in ordinea de kickoff deja sortata din query
         Map<Long, List<Fixture>> peLiga = new LinkedHashMap<>();

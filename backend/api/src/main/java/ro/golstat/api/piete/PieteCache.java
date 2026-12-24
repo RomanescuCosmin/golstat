@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import ro.golstat.api.piete.PieteZileDto.MeciPieteDto;
 import ro.golstat.api.piete.PieteZileDto.ZiDto;
+import ro.golstat.api.web.CalculFundal;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -16,7 +17,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ForkJoinPool;
 
 /**
  * Pastreaza ultimul calcul de piete si il reface in fundal dupa {@code golstat.piete.cache-secunde}:
@@ -43,8 +43,9 @@ public class PieteCache {
     private final LoadingCache<Cheie, Calcul> cache;
 
     @Autowired
-    public PieteCache(PieteZileService piete, @Value("${golstat.piete.cache-secunde:0}") long secunde) {
-        this(piete, secunde, Clock.systemUTC(), Ticker.systemTicker(), ForkJoinPool.commonPool());
+    public PieteCache(PieteZileService piete, @Value("${golstat.piete.cache-secunde:0}") long secunde,
+                      CalculFundal fundal) {
+        this(piete, secunde, Clock.systemUTC(), Ticker.systemTicker(), fundal.executor());
     }
 
     PieteCache(PieteZileService piete, long secunde, Clock ceas, Ticker ticker, Executor executor) {
@@ -73,10 +74,22 @@ public class PieteCache {
         return faraIncepute(c.rezultat(), c.calculatLa(), OffsetDateTime.now(ceas));
     }
 
-    /** Implicitul paginii Piete (3 zile, acasa/deplasare separat), cu ambele filtre de competitie, tinut cald. */
+    /**
+     * Implicitul paginii Piete (3 zile, acasa/deplasare separat), cu ambele filtre de competitie, tinut cald.
+     * Nu blocheaza apelantul: primul calcul si reimprospatarile scadente ruleaza pe firul din fundal,
+     * iar Caffeine nu porneste a doua reimprospatare pentru o cheie care are deja una in curs.
+     */
     public void preincalzeste() {
-        piete(3, false, false, null, null);
-        piete(3, true, false, null, null);
+        if (cache == null) {
+            return;
+        }
+        LocalDate azi = LocalDate.now(ceas.withZone(ZoneOffset.UTC));
+        for (boolean doarCompetitia : new boolean[]{false, true}) {
+            Cheie cheie = new Cheie(doarCompetitia, false, azi, azi.plusDays(2));
+            if (cache.getIfPresent(cheie) == null) {
+                cache.refresh(cheie);
+            }
+        }
     }
 
     private Calcul calculeaza(Cheie k) {
